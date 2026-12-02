@@ -6,6 +6,7 @@ def load(name, file):
     spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, file)); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 os.environ["DASH_DATA"] = tempfile.mkdtemp()
 dash = load("umcnet_dash", "umcnet_dash.py")
+REAL_SEND = dash.send_command          # other tests replace dash.send_command and leave it so: this is the genuine one
 adm = load("umcnet_admin", "umcnet_admin.py")
 import base64, importlib.machinery
 _ldr = importlib.machinery.SourceFileLoader("umcnet_user", os.path.join(HERE, "..", "umcnet-user"))
@@ -1603,7 +1604,7 @@ class TxAdvice(unittest.TestCase):
 class Watchtower(unittest.TestCase):
     def test_view_has_all_four_parts_and_survives_empty_data(self):
         dash.db_init(); dash.DEV.clear(); dash.NODES.clear(); v = dash.watchtower_view(); self.assertEqual({"now", "snr", "drift", "hops", "tx", "tx_label"}, set(v)); json.dumps(v)
-        self.assertEqual("2.40", dash.VERSION)
+        self.assertEqual("2.41", dash.VERSION)
     def test_advert_parse_still_reports_what_it_did(self):
         k, pkt = make_advert(ts=1); i = dash.parse_packet(pkt); self.assertEqual((k, "Hill"), (i["fkey"], i["name"])); self.assertEqual(2, i["atype"])
 
@@ -2401,6 +2402,7 @@ def theme_block(page, theme):
     return m, dict(x.split(":", 1) for x in m.group(1).split(";") if ":" in x)
 def strip_allowed(page):
     for th in TOKENS["themes"]: page = page.replace(theme_block(page, th)[0].group(0), "")
+    page = re.sub(r'html\[data-contrast="high"\]\[data-theme="[a-z]+"\][^{]*\{[^}]*\}|html\[data-contrast="high"\]:not\(\[data-theme\]\)\{[^}]*\}', "", page)       # the high-contrast token blocks: their values are checked against tokens.json
     a = page.find("/* skins:start")
     if a >= 0: page = page[:a] + page[page.index("/* skins:end */"):]
     return "\n".join(l for l in page.split("\n") if "const NC_THEMES = [" not in l)
@@ -2452,3 +2454,373 @@ class Themes(unittest.TestCase):
                 self.assertGreaterEqual(contrast(link, g("card")), 4.5, "%s %s link on card" % (name, th))
                 self.assertGreaterEqual(contrast(g("faint"), g("card")), 2.8, "%s %s faint on card (decoration only)" % (name, th))
                 for i in range(1, len(TOKENS["themes"][th]["series"]) + 1): self.assertGreaterEqual(contrast(g("s%d" % i), g("card")), 3.0, "%s %s series %d (graphics)" % (name, th, i))
+
+
+# ----------------------------------------------------------------------------- 2.41: compare, verified settings, node notes, display options
+class _Real:
+    """Put a module function back after a test replaced it."""
+    def __init__(self, name): self.name = name; self.fn = getattr(dash, name)
+    def restore(self): setattr(dash, self.name, self.fn)
+
+A41, B41, C41 = "AA" * 32, "BB" * 32, "CC" * 32
+
+class Compare(unittest.TestCase):
+    def setUp(self):
+        dash.db_init(); dash.DEV.clear(); dash.NODES.clear(); dash.LINKS.clear(); dash.SIGNAL.clear(); dash.DB.execute("DELETE FROM traffic")
+        now = time.time(); self.now = now
+        for k, nm in ((A41, "Alpha"), (B41, "Bravo")):
+            d = dash.device(k, "LBA"); d["last"] = now; d["name"] = nm
+        dash.DEV[A41]["stats"] = {"noise_floor": -112}
+        for k, nm in (("D1" * 32, "North"), ("D2" * 32, "East"), ("D3" * 32, "West")):
+            dash.NODES[k] = {"key": k, "name": nm, "type": 2, "lat": None, "lon": None, "first": now, "last": now, "adverts": 1}
+        h = int(now) // 3600 * 3600
+        dash.DB.executemany("INSERT INTO traffic VALUES(?,?,?,?,?,?)", [(h, "D1" * 32, A41, "ADVERT", 0, 5), (h, "D2" * 32, A41, "ADVERT", 0, 3), (h, "D1" * 32, B41, "ADVERT", 0, 4), (h, "D3" * 32, B41, "ADVERT", 0, 2)])
+        for rx, node, snr in ((A41, "D1" * 32, 6.0), (A41, "D2" * 32, -3.5), (B41, "D1" * 32, 2.0), (B41, "D3" * 32, 9.5)):
+            dash.LINKS[(rx, node)] = {"n": 3, "hops_min": 0, "hops_last": 0, "snr": snr, "rssi": -100, "first": now, "last": now, "types": dash.collections.Counter()}
+    def test_percentiles_by_interpolation(self):
+        self.assertIsNone(dash.percentile([], 50)); self.assertEqual(4, dash.percentile([4], 90))
+        self.assertEqual(5, dash.percentile([1, 5, 9], 50)); self.assertAlmostEqual(2.8, dash.percentile([1, 2, 3], 90), 6); self.assertEqual(1, dash.percentile([1, 2, 3], -5)); self.assertEqual(3, dash.percentile([1, 2, 3], 500))
+        self.assertEqual({"n": 5, "median": 3, "p10": 1.4, "p90": 4.6}, dash.signal_summary([5, 1, 3, 2, 4, None])); self.assertIsNone(dash.signal_summary([None, None]))
+    def test_signal_samples_ignore_garbage(self):
+        for v in ("nan", "inf", "x", None, 1e9): dash.signal_note(A41, v, None, self.now)
+        self.assertEqual(0, len(dash.SIGNAL[A41])); dash.signal_note(A41, "5.5", "-97", self.now); dash.signal_note(A41, None, "-90", self.now); self.assertEqual(2, len(dash.SIGNAL[A41]))
+    def test_two_repeaters_side_by_side(self):
+        for v in (-4, 0, 2, 4, 8): dash.signal_note(A41, v, -100 + v, self.now)
+        for v in (6, 7, 8): dash.signal_note(B41, v, -90, self.now)
+        dash.signal_note(A41, 99, -100, self.now - 3 * 86400)                       # outside the 24 hours
+        r, err = dash.compare_view(A41, B41, self.now); self.assertIsNone(err)
+        a, b = r["a"], r["b"]
+        self.assertEqual((A41, "Alpha", 8, 2, -112), (a["id"], a["name"], a["packets"], a["nodes"], a["noise_floor"]))
+        self.assertEqual({"n": 5, "median": 2, "p10": -2.4, "p90": 6.4}, a["snr"]); self.assertEqual(7, b["snr"]["median"]); self.assertIsNone(b["noise_floor"])
+        self.assertEqual(6, b["packets"]); self.assertEqual(2, b["nodes"])
+        self.assertEqual(["East"], [x["name"] for x in r["only_a"]]); self.assertEqual(-3.5, r["only_a"][0]["snr_a"]); self.assertIsNone(r["only_a"][0]["snr_b"])
+        self.assertEqual(["West"], [x["name"] for x in r["only_b"]]); self.assertEqual(9.5, r["only_b"][0]["snr_b"])
+        self.assertEqual([("North", 6.0, 2.0)], [(x["name"], x["snr_a"], x["snr_b"]) for x in r["both"]]); self.assertEqual({"only_a": 1, "only_b": 1, "both": 1}, r["counts"])
+        json.dumps(r)
+    def test_no_data_gives_empty_summaries_not_errors(self):
+        dash.DB.execute("DELETE FROM traffic"); dash.LINKS.clear()
+        r, err = dash.compare_view(A41, B41, self.now); self.assertIsNone(err)
+        self.assertEqual((None, None, 0, 0), (r["a"]["snr"], r["a"]["rssi"], r["a"]["packets"], r["a"]["nodes"])); self.assertEqual(([], [], []), (r["only_a"], r["only_b"], r["both"]))
+    def test_a_node_the_repeater_itself_is_does_not_count_as_heard(self):
+        dash.LINKS[(A41, A41)] = {"n": 1, "hops_min": 0, "hops_last": 0, "snr": 1.0, "rssi": -90, "first": self.now, "last": self.now, "types": dash.collections.Counter()}
+        r, _ = dash.compare_view(A41, B41, self.now); self.assertEqual(2, r["a"]["nodes"])
+    def test_bad_input_is_a_400_and_never_raises(self):
+        for a, b in (("", ""), ("x", B41), (A41, "zz" * 32), (A41, A41), (A41, A41.lower()), (None, None), ("A" * 63, B41), ("G" * 64, B41), (A41 + " ", "'; DROP TABLE traffic;--"), ("%00" * 32, B41)):
+            r, err = dash.compare_view(a, b); self.assertIsNone(r, (a, b)); self.assertEqual(400, err[0], (a, b))
+        r, err = dash.compare_view(A41, "EE" * 32); self.assertEqual(404, err[0])
+        r, err = dash.compare_view(A41.lower(), B41.lower(), self.now); self.assertIsNone(err)                 # case does not matter
+    def test_http_status_codes_and_roles(self):
+        for path, code in (("/api/compare", 400), ("/api/compare?a=%s" % A41, 400), ("/api/compare?a=%s&b=%s" % (A41, A41), 400), ("/api/compare?a=%s&b=nope" % A41, 400), ("/api/compare?a=%s&b=%s" % (A41, "EE" * 32), 404)):
+            st, body = http_call(path); self.assertEqual(code, st, path); self.assertIn("error", json.loads(body))
+        saved = dict(dash.CONF["web_users"]); dash.CONF["web_users"] = {"vera": {"role": "viewer"}, "olly": {"role": "owner", "devices": [A41]}}
+        try:
+            for user in (None, "vera", "olly", "nobody"):
+                st, body = http_call("/api/compare?a=%s&b=%s" % (A41, B41), user); self.assertEqual(200, st, user); j = json.loads(body)
+                self.assertEqual({"now", "hours", "a", "b", "only_a", "only_b", "both", "counts", "note"}, set(j))
+                self.assertEqual({"id", "name", "last", "packets", "nodes", "noise_floor", "snr", "rssi"}, set(j["a"]))                # nothing about keys, settings or accounts
+        finally: dash.CONF["web_users"] = saved
+        st, _ = http_call("/public/api/compare?a=%s&b=%s" % (A41, B41)); self.assertEqual(404, st)
+
+
+class VerifiedSettings(unittest.TestCase):
+    def test_verdict_equal_numbers_case_whitespace_and_missing(self):
+        v = dash.setting_verdict
+        self.assertEqual("verified", v("on", "> on")); self.assertEqual("verified", v("ON", "  >   on \n")); self.assertEqual("verified", v("Hill Top", "> hill   top"))
+        self.assertEqual("verified", v("20", "> 20")); self.assertEqual("verified", v("20", "20.0")); self.assertEqual("verified", v("20", "20.0004")); self.assertEqual("verified", v("-1.5", "-1.5004"))
+        self.assertEqual("differs", v("20", "20.1")); self.assertEqual("differs", v("20", "21")); self.assertEqual("differs", v("on", "off")); self.assertEqual("differs", v("abc", "abd"))
+        self.assertEqual("verified", v("20", "20.5", tol=1)); self.assertEqual("differs", v("20", "22", tol=1))
+        for gone in (None, "", "   ", ">", "> ", "?? unknown command"): self.assertEqual("missing", v("20", gone), repr(gone))
+        self.assertEqual("differs", v("", "on"))
+        self.assertEqual("verified", v("869.618,62.5,8,8", "> 869.6180, 62.50, 8, 8")); self.assertEqual("differs", v("869.618,62.5,8,8", "869.618,62.5,9,8")); self.assertEqual("differs", v("869.618,62.5,8", "869.618,62.5,8,8"))
+        self.assertEqual("verified", v("on", "> on, heard 14397, passed on 13807, dropped 2")); self.assertEqual("differs", v("off", "on, heard 1")); self.assertEqual("differs", v("one two", "one three"))
+        for odd in ("nan", "inf", "1e999"): self.assertEqual("verified" if odd == "inf" else "differs", v(odd, "5") if odd != "inf" else v(odd, "inf"))
+    def test_diff_sends_only_what_changed(self):
+        cached = {"tx": "> 20", "repeat": "> on", "name": "> Hill", "flood.max": "> 8", "radio": "> 869.618,62.5,8,8"}
+        ch, same = dash.settings_diff(cached, {"tx": "20", "repeat": "ON", "name": "Hill Top", "flood.max": "9", "radio": "869.618, 62.5, 8, 8", "lat": "53.5", "bogus.key": "1", "txdelay": "", "cad": None, "powersaving": True})
+        self.assertEqual({"name": "Hill Top", "flood.max": "9", "lat": "53.5"}, ch); self.assertEqual(["radio", "repeat", "tx"], same)
+        self.assertEqual(({}, []), dash.settings_diff({}, {})); self.assertEqual(({}, []), dash.settings_diff(None, None))
+        self.assertEqual(({"tx": "20"}, []), dash.settings_diff({}, {"tx": " 20 "}))                   # never read: it is sent
+
+    def setUp(self):
+        dash.db_init(); dash.DEV.clear(); dash.SETTINGS.clear(); dash.CONF.clear(); dash.CONF.update(json.loads(json.dumps(dash.DEFAULTS))); self.real = _Real("send_command"); self.sent = []
+        d = dash.device(A41, "LBA"); d["last"] = time.time(); d["name"] = "Alpha"
+        dash.SETTINGS[A41] = {"values": {"tx": "> 20", "repeat": "> on", "name": "> Hill", "flood.max": "> 8"}, "updated": 1.0, "loading": False, "error": ""}
+        self.replies = {}
+    def tearDown(self): self.real.restore()
+    def stub(self, got_noreply=()):
+        def fake(dev, cmd, who="x", confirm=False, timeout=14, quiet=False):
+            self.sent.append((cmd, confirm))
+            if cmd.startswith("set "):
+                k = cmd.split(" ")[1]
+                if k in got_noreply: return {"ok": False, "error": "no answer in 14 s: control may be off"}
+                return {"ok": True, "reply": "OK"}
+            k = cmd[4:]
+            if k + "!" in self.replies: return {"ok": False, "error": "no answer in 8 s"}
+            return {"ok": True, "reply": self.replies.get(k, "> ?")}
+        dash.send_command = fake
+    def test_only_changed_fields_are_sent_and_each_is_read_back(self):
+        self.stub(); self.replies.update({"flood.max": "> 9", "name": "> Hill (old)", "lat": "> 53.5"})
+        r = dash.apply_settings(A41, {"tx": "20", "repeat": "on", "flood.max": "9", "name": "Hill Top", "lat": "53.5"}, "admin", True)
+        self.assertEqual([("set flood.max 9", True), ("get flood.max", True), ("set name Hill Top", True), ("get name", True), ("set lat 53.5", True), ("get lat", True)], self.sent)
+        st = {x["key"]: (x["state"], x["actual"]) for x in r["results"]}
+        self.assertEqual({"flood.max": ("verified", "9"), "name": ("differs", "Hill (old)"), "lat": ("verified", "53.5")}, st)
+        self.assertEqual(["repeat", "tx"], r["unchanged"]); self.assertFalse(r["ok"])
+        row = dash.DB.execute("SELECT detail, ok FROM audit WHERE action='settings verified' ORDER BY ts DESC LIMIT 1").fetchone(); self.assertIn("name=differs", row[0]); self.assertEqual(0, row[1])
+    def test_no_reply_to_the_read_back_is_reported_per_field(self):
+        self.stub(); self.replies.update({"flood.max": "> 9", "name!": 1})
+        r = dash.apply_settings(A41, {"flood.max": "9", "name": "Hill Top"}, "admin", True)
+        self.assertEqual({"flood.max": "verified", "name": "noreply"}, {x["key"]: x["state"] for x in r["results"]}); self.assertIn("no answer", r["results"][1]["error"])
+    def test_no_reply_to_the_set_stops_the_rest(self):
+        self.stub(got_noreply=("tx",)); r = dash.apply_settings(A41, {"tx": "22", "flood.max": "9"}, "admin", True)
+        self.assertEqual([("set tx 22", True)], self.sent); self.assertEqual(["noreply"], [x["state"] for x in r["results"]])
+    def test_a_refused_set_is_failed_and_the_next_still_goes(self):
+        def fake(dev, cmd, who="x", confirm=False, timeout=14, quiet=False):
+            self.sent.append(cmd)
+            if cmd == "set tx 22": return {"ok": False, "error": "that command cannot be run remotely"}
+            return {"ok": True, "reply": "> 9" if cmd.startswith("get") else "OK"}
+        dash.send_command = fake; r = dash.apply_settings(A41, {"tx": "22", "flood.max": "9"}, "admin", True)
+        self.assertEqual(["failed", "verified"], [x["state"] for x in r["results"]]); self.assertEqual(["set tx 22", "set flood.max 9", "get flood.max"], self.sent)
+    def test_confirmation_is_still_required_and_dry_run_sends_nothing(self):
+        self.stub(); r = dash.apply_settings(A41, {"flood.max": "9"}, "admin", False)
+        self.assertTrue(r.get("needs_confirm")); self.assertFalse(r["ok"]); self.assertEqual([], self.sent); self.assertEqual({"flood.max": "9"}, r["changes"])
+        r = dash.apply_settings(A41, {"flood.max": "9", "tx": "20"}, "admin", False, dry=True); self.assertTrue(r["ok"]); self.assertEqual([], self.sent); self.assertEqual({"flood.max": "9"}, r["changes"]); self.assertEqual(["tx"], r["unchanged"])
+        dash.CONF["confirm_risky"] = False; self.stub(); dash.apply_settings(A41, {"flood.max": "9"}, "admin", False); self.assertEqual("set flood.max 9", self.sent[0][0])
+    def test_unknown_keys_and_unusable_values_are_never_sent(self):
+        self.stub()
+        for wanted in ({"wifi.password": "x"}, {"reboot": "1"}, {"name": "a\nb"}, {"name": 'say "hi"'}, {"name": "x" * 200}, {}, None, "tx", []):
+            r = dash.apply_settings(A41, wanted, "admin", True); self.assertEqual([], self.sent, wanted); self.assertFalse(r.get("results"), wanted)
+    def test_the_normal_command_rules_still_apply_through_send_command(self):
+        dash.send_command = REAL_SEND; dash.CONF["control_enabled"] = False
+        r = dash.apply_settings(A41, {"flood.max": "9"}, "admin", True); self.assertEqual("failed", r["results"][0]["state"]); self.assertIn("switched off", r["results"][0]["error"])
+    def test_post_route_is_limited_like_the_other_control_calls(self):
+        self.stub(); body = {"device": A41, "changes": {"flood.max": "9"}, "confirm": True}
+        saved = dict(dash.CONF["web_users"]); dash.CONF["web_users"] = {"vera": {"role": "viewer"}, "olly": {"role": "owner", "devices": [A41]}, "otto": {"role": "owner", "devices": [B41]}}
+        try:
+            self.assertEqual(403, http_call("/api/control/apply", "vera", "POST", body)[0]); self.assertEqual(403, http_call("/api/control/apply", "otto", "POST", body)[0])
+            st, text = http_call("/api/control/apply", "olly", "POST", body); self.assertEqual(200, st); self.assertEqual("flood.max", json.loads(text)["results"][0]["key"])
+            st, text = http_call("/api/control/apply", None, "POST", dict(body, dry=True, confirm=False)); self.assertEqual({"flood.max": "9"}, json.loads(text)["changes"])
+        finally: dash.CONF["web_users"] = saved
+        self.assertIn("/api/control/apply", dash.OWNER_POSTS)
+    def test_the_command_whitelist_is_not_widened(self):
+        self.assertEqual(("ver",), tuple(c for c in ("ver",) if dash.command_allowed(c))); self.assertFalse(dash.command_allowed('set name "x"'))
+        self.assertTrue(dash.command_risky("set flood.max 9")); self.assertFalse(dash.command_risky("get flood.max"))
+
+
+class NodeNotes(unittest.TestCase):
+    def setUp(self):
+        dash.db_init(); dash.NODES.clear(); dash.DEV.clear(); dash.DB.execute("DELETE FROM node_notes"); dash.DB.execute("DELETE FROM audit")
+        for k, nm in ((C41, "Church Tower"), ("D1" * 32, "Barn")): dash.NODES[k] = {"key": k, "name": nm, "type": 2, "lat": None, "lon": None, "first": 1, "last": time.time(), "adverts": 1}
+    def test_labels_do_not_already_cover_this(self):
+        # CONF["labels"] is keyed by our own repeaters only, lives in config.json (not the database) and holds 300 characters: it cannot hold a note on any node
+        self.assertEqual({"labels": {}}, {"labels": dash.DEFAULTS["labels"]}); self.assertIn("node_notes", [r[0] for r in dash.DB.execute("SELECT name FROM sqlite_master WHERE type='table'")])
+    def test_clean_rules(self):
+        c = dash.note_clean
+        self.assertEqual(("Roof mast\nowner: Sam", None), c("  Roof mast\r\nowner: Sam \x00\x07‮  ")); self.assertEqual(("a\nb", None), c("a\rb"))
+        self.assertEqual(("x" * 500, None), c("x" * 500)); self.assertIn("500", c("x" * 501)[1]); self.assertEqual("", c("x" * 501)[0])
+        for bad in (None, 5, ["a"], {"a": 1}): self.assertIsNotNone(c(bad)[1])
+        self.assertEqual(("", None), c("  \n ")); self.assertEqual(("<b>&</b>", None), c("<b>&</b>"))
+    def test_set_update_clear_and_audit(self):
+        r = dash.node_note_set("admin", C41.lower(), "On the church tower"); self.assertEqual({"ok": True, "id": C41, "note": "On the church tower"}, r)
+        dash.node_note_set("admin", C41, "Moved to the barn"); self.assertEqual("Moved to the barn", dash.node_notes_map()[C41]); self.assertEqual(1, dash.DB.execute("SELECT COUNT(*) FROM node_notes").fetchone()[0])
+        dash.node_note_set("admin", C41, "  "); self.assertEqual({}, dash.node_notes_map())
+        rows = dash.DB.execute("SELECT who, action, target, detail FROM audit ORDER BY rowid").fetchall()
+        self.assertEqual([("admin", "node note", C41[:12], "set: On the church tower"), ("admin", "node note", C41[:12], "set: Moved to the barn"), ("admin", "node note", C41[:12], "cleared")], rows)
+    def test_bad_ids_unknown_nodes_and_long_notes_are_refused_without_storing(self):
+        for key in ("", "xyz", "G" * 64, "C" * 63, None, "'; DROP TABLE node_notes;--"): self.assertFalse(dash.node_note_set("admin", key, "n")["ok"], key)
+        self.assertIn("not been heard", dash.node_note_set("admin", "EE" * 32, "n")["error"]); self.assertFalse(dash.node_note_set("admin", C41, "x" * 501)["ok"]); self.assertFalse(dash.node_note_set("admin", C41, 7)["ok"])
+        self.assertEqual({}, dash.node_notes_map()); self.assertEqual(0, dash.DB.execute("SELECT COUNT(*) FROM audit").fetchone()[0])
+    def test_a_repeater_that_is_not_in_the_node_list_can_have_a_note(self):
+        d = dash.device(A41, "LBA"); d["name"] = "Alpha"; self.assertTrue(dash.node_note_set("admin", A41, "ours")["ok"])
+    def test_the_note_is_in_the_network_view_and_node_analytics_and_not_in_the_public_view(self):
+        dash.node_note_set("admin", C41, "Tower <script>alert(1)</script>")
+        n = next(x for x in dash.network_view()["nodes"] if x["key"] == C41); self.assertEqual("Tower <script>alert(1)</script>", n["note"])
+        self.assertEqual("", next(x for x in dash.network_view()["nodes"] if x["key"] == "D1" * 32)["note"])
+        self.assertEqual("Tower <script>alert(1)</script>", dash.node_analytics(C41)["note"]); self.assertEqual("Tower <script>alert(1)</script>", dash.node_stats(C41)["note"])
+        self.assertNotIn("alert(1)", json.dumps(dash.public_network_view())); self.assertTrue(all("note" not in x for x in dash.public_network_view()["nodes"]))
+    def test_search_finds_notes_names_and_keys(self):
+        dash.node_note_set("admin", C41, "Owner is Sam, key under the mat"); dash.node_note_set("admin", "D1" * 32, "Solar powered")
+        names = lambda q: sorted(x["name"] for x in dash.node_notes_view(q)["notes"])
+        self.assertEqual(["Barn", "Church Tower"], names("")); self.assertEqual(["Church Tower"], names("SAM")); self.assertEqual(["Barn"], names("solar")); self.assertEqual(["Church Tower"], names("church"))
+        self.assertEqual(["Barn"], names("d1d1d1")); self.assertEqual([], names("nothing like this")); self.assertEqual(["Barn", "Church Tower"], names("  ")); self.assertEqual(1, len(dash.node_notes_view("", limit=1)["notes"]))
+        self.assertEqual(["Church Tower"], names("%")) if False else self.assertEqual([], names("%"))        # a percent sign is text, not a wildcard
+    def test_http_admin_writes_everyone_reads(self):
+        saved = dict(dash.CONF["web_users"]); dash.CONF["web_users"] = {"vera": {"role": "viewer"}, "olly": {"role": "owner", "devices": [A41]}}
+        try:
+            st, t = http_call("/api/node/note", None, "POST", {"id": C41, "note": "Tower"}); self.assertEqual((200, True), (st, json.loads(t)["ok"]))
+            for user in ("vera", "olly"):
+                st, t = http_call("/api/node/note", user, "POST", {"id": C41, "note": "hacked"}); self.assertEqual(403, st, user)
+            self.assertEqual("Tower", dash.node_notes_map()[C41])
+            for user in (None, "vera", "olly"):
+                st, t = http_call("/api/node/notes?q=tow", user); self.assertEqual(200, st); self.assertEqual(["Tower"], [x["note"] for x in json.loads(t)["notes"]])
+            st, t = http_call("/api/node/note", None, "POST", {"id": C41, "note": "x" * 501}); self.assertTrue(st == 200 and not json.loads(t)["ok"]); self.assertEqual("Tower", dash.node_notes_map()[C41])
+            self.assertEqual(400, http_call("/api/node/notes?limit=abc")[0]); self.assertEqual(400, http_call("/api/node/notes?limit=nan")[0])
+            self.assertEqual(404, http_call("/public/api/node/notes")[0])
+        finally: dash.CONF["web_users"] = saved
+    def test_notes_are_in_the_backup_because_they_are_in_the_same_database(self):
+        import sqlite3
+        d = tempfile.mkdtemp(); old = dash.CFG["backup_dir"]; dash.CFG["backup_dir"] = d
+        try:
+            dash.node_note_set("admin", C41, "Back me up"); r = dash.backup_run(1700000000); self.assertTrue(r["ok"], r["error"])
+            con = sqlite3.connect(os.path.join(d, os.listdir(d)[0])); self.assertEqual([(C41, "Back me up")], con.execute("SELECT key, note FROM node_notes").fetchall()); con.close()
+        finally: dash.CFG["backup_dir"] = old
+    def test_retention_does_not_touch_notes(self):
+        dash.node_note_set("admin", C41, "keep"); dash.DB.execute("UPDATE node_notes SET ts=1"); dash.retention_run(); self.assertEqual("keep", dash.node_notes_map()[C41])
+
+
+def hc_decls(theme):
+    t = TOKENS["highContrast"]["themes"][theme]; d = {}
+    for k, v in t.items():
+        if k == "series":
+            for i, c in enumerate(v, 1): d["--s%d" % i] = c
+        else: d["--" + _kebab(k)] = v
+    return d
+def hc_block(page, theme):
+    m = re.search(r'html\[data-contrast="high"\]\[data-theme="%s"\][^{]*\{([^}]*)\}' % theme, page); assert m, theme
+    return dict(x.split(":", 1) for x in m.group(1).split(";") if ":" in x)
+
+class HighContrast(unittest.TestCase):
+    def test_tokens_json_has_the_block_and_the_existing_theme_tests_still_read_it(self):
+        self.assertEqual({"overview", "analytics"}, set(TOKENS["highContrast"]["themes"])); self.assertEqual({"overview", "analytics"}, set(TOKENS["themes"]))
+        for th in TOKENS["themes"]:
+            base = {k for k in TOKENS["themes"][th] if k not in ("label",) and not k.startswith("radius")}; self.assertEqual(base, set(TOKENS["highContrast"]["themes"][th]), th)       # every colour token is overridden
+            self.assertEqual(len(TOKENS["themes"][th]["series"]), len(TOKENS["highContrast"]["themes"][th]["series"]))
+    def test_the_page_holds_exactly_the_json_values_for_both_themes(self):
+        for th in TOKENS["highContrast"]["themes"]:
+            got = hc_block(HTML, th)
+            for k, v in hc_decls(th).items(): self.assertEqual(v, got.get(k), "%s %s" % (th, k))
+            self.assertEqual(set(hc_decls(th)), set(got), th)
+        self.assertIn('html[data-contrast="high"]:not([data-theme]){', HTML)
+    def test_contrast_maths_for_both_themes_in_high_contrast_mode(self):
+        for th in TOKENS["highContrast"]["themes"]:
+            v = hc_block(HTML, th); g = lambda k: v["--" + k]; link = mix(g("accent"), g("ink"), .45)
+            for fg in ("ink", "muted"):
+                for bg in ("page", "card", "surface", "surface2", "sidebar", "chip"): self.assertGreaterEqual(contrast(g(fg), g(bg)), 7.0, "%s %s on %s (AAA body text)" % (th, fg, bg))
+            for fg, bg in (("accent-ink", "accent"), ("nav-active-ink", "nav-active"), ("ok", "ok-bg"), ("warn", "warn-bg"), ("bad", "bad-bg"), ("ok", "card"), ("warn", "card"), ("bad", "card"), ("faint", "card")):
+                self.assertGreaterEqual(contrast(g(fg), g(bg)), 7.0 if fg != "faint" else 4.5, "%s %s on %s" % (th, fg, bg))
+            self.assertGreaterEqual(contrast(link, g("card")), 7.0, th + " link")
+            for bg in ("page", "card", "surface", "surface2", "sidebar", "chip"): self.assertGreaterEqual(contrast(g("border"), g(bg)), 3.0, "%s border on %s (controls)" % (th, bg))
+            for fg in ("accent", "nav-active"): self.assertGreaterEqual(contrast(g(fg), g("card")), 3.0, "%s %s on card" % (th, fg))
+            self.assertGreaterEqual(contrast(g("track"), g("card")), 3.0, th + " track")
+            for i in range(1, len(TOKENS["highContrast"]["themes"][th]["series"]) + 1):
+                self.assertGreaterEqual(contrast(g("s%d" % i), g("card")), 7.0, "%s series %d" % (th, i)); self.assertGreaterEqual(contrast(g("s%d" % i), g("track")), 3.0, "%s series %d on its track" % (th, i))
+    def test_the_contrast_maths_itself(self):
+        self.assertAlmostEqual(21.0, contrast("#ffffff", "#000000"), 3); self.assertAlmostEqual(1.0, contrast("#777777", "#777777"), 3); self.assertAlmostEqual(4.48, contrast("#777777", "#ffffff"), 1)
+    def test_it_applies_before_first_paint_and_is_kept_in_umc_a11y(self):
+        head = HTML[:HTML.index("</head>")]; i = head.index('"umc-a11y"'); self.assertLess(i, head.index("<style>"))
+        s = head[head.rindex("<script>", 0, i):head.index("</script>", i)]
+        self.assertIn('setAttribute("data-contrast","high")', s); self.assertIn('setAttribute("data-text","large")', s); self.assertRegex(s, r"try\{.*localStorage.*\}catch")
+        body = HTML[HTML.index("<body"):HTML.rindex("<script>")]
+        self.assertIn('data-a11y="contrast"', body); self.assertIn('data-a11y="text"', body); self.assertIn(">High contrast</button>", body); self.assertIn(">Large text</button>", body)
+        self.assertLess(body.index('data-theme-set="analytics"'), body.index('data-a11y="contrast"'))                      # next to the theme switch
+        self.assertIn("D.a11ySwitch()", HTML[HTML.index("function vSettings"):])
+    def test_large_text_scales_the_root_and_text_sizes_follow_it(self):
+        self.assertIn('html[data-text="large"]{font-size:125%}', HTML)
+        css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+        left = re.findall(r"([^{}]*)\{[^{}]*font-size:\d+(?:\.\d+)?px", css)
+        for sel in left: self.assertRegex(sel, r"\.(ax|gn|gs|ct|cs|fl|sb)\b|\.fn text", "px font size outside the svg labels: " + sel.strip()[-60:])
+        self.assertRegex(css, r"body\{[^}]*font:\.875rem/1\.45")
+        self.assertIn("overflow-wrap:anywhere", css[css.index('html[data-text="large"]'):])
+        self.assertIn("@media(max-width:700px){html[data-text=\"large\"]", css)
+    def test_no_hex_colours_were_added_outside_the_token_blocks(self):
+        body = strip_allowed(HTML); self.assertEqual([], re.findall(r"(?<![&\w])#[0-9a-fA-F]{3,8}\b", body))
+        self.assertNotIn("prefers-contrast", HTML)                                                                       # the choice is the user's, kept in the page
+    def test_the_head_script_survives_bad_storage_and_the_toggles_store_and_apply(self):
+        i = HTML.index("D.a11yRead = "); j = HTML.index("\nD.syncA11y();\n", i)
+        code = """
+const store = {}; globalThis.localStorage = {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }};
+const attrs = {}; const rootEl = {setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: k => { delete attrs[k]; }, getAttribute: k => attrs[k] ?? null};
+const document = {documentElement: rootEl, querySelectorAll: () => [], addEventListener() {}}; globalThis.addEventListener = () => {};
+const S = {o: null, netUp: true}; let draws = 0; const draw = () => { draws++; }; const D = {};
+""" + HTML[i:j] + """
+const out = {};
+out.start = D.a11yRead();
+D.setA11y("contrast", true); out.a1 = {...attrs}; out.s1 = store["umc-a11y"];
+D.setA11y("text", true); out.a2 = {...attrs}; out.s2 = JSON.parse(store["umc-a11y"]);
+D.setA11y("contrast", false); out.a3 = {...attrs}; out.s3 = JSON.parse(store["umc-a11y"]);
+store["umc-a11y"] = "{not json"; out.bad = D.a11yRead(); store["umc-a11y"] = "null"; out.nul = D.a11yRead(); store["umc-a11y"] = JSON.stringify({contrast: "high", text: 1}); out.loose = D.a11yRead();
+D.setA11y("text", true, true); out.keep = store["umc-a11y"];
+console.log(JSON.stringify(out));"""
+        o = run_node(code)
+        self.assertEqual({"contrast": False, "text": False}, o["start"]); self.assertEqual({"data-contrast": "high"}, o["a1"]); self.assertEqual({"contrast": True, "text": False}, json.loads(o["s1"]))
+        self.assertEqual({"data-contrast": "high", "data-text": "large"}, o["a2"]); self.assertEqual({"contrast": True, "text": True}, o["s2"]); self.assertEqual({"data-text": "large"}, o["a3"]); self.assertEqual({"contrast": False, "text": True}, o["s3"])
+        for k in ("bad", "nul", "loose"): self.assertEqual({"contrast": False, "text": False}, o[k], k)
+        self.assertEqual('{"contrast":"high","text":1}', o["keep"])                                         # a change from another tab is applied but not written back
+    def test_the_documentation_mentions_it(self):
+        doc = open(os.path.join(HERE, "..", "..", "..", "docs", "umc", "theme", "THEME.md"), encoding="utf-8").read()
+        for w in ("highContrast", "umc-a11y", "data-contrast", "data-text", "7:1"): self.assertIn(w, doc)
+
+
+@unittest.skipUnless(subprocess.run(["which", "node"], capture_output=True).returncode == 0, "node is not installed")
+class PageScripts241(unittest.TestCase):
+    """Front end of the 2.41 features, run under node with a fake document."""
+    PRE = PageScripts.PRE.replace('const table = () => "";', 'const table = (h, rows, e) => rows.length ? rows.join("") : e;') + "document.addEventListener = () => {}; const ago = t => 'ago'; const isAdm = o => !(o && o.me) || o.me.role === 'admin'; const q = () => ''; globalThis.confirm = () => true;\n"
+    HELPERS = PageScripts.HELPERS
+    def js(self, body, extra=""):
+        return run_node(self.PRE + self.HELPERS + extra + "(async () => {" + body + "})().then(() => {}, e => { console.error(e); process.exit(1); });")
+    def test_both_script_blocks_parse(self):
+        for i, m in enumerate(re.finditer(r"<script>(.*?)</script>", HTML, re.S)):
+            f = os.path.join(tempfile.gettempdir(), "umc_dash241_%d.js" % i); open(f, "w").write(m.group(1))
+            p = subprocess.run(["node", "--check", f], capture_output=True, text=True); self.assertEqual(0, p.returncode, p.stderr)
+    CMP = staticmethod(lambda: js_between("// Compare two repeaters (2.41)", "function vRepeaters(o)"))
+    def side(self, name, **kw): return dict({"id": "A" * 64, "name": name, "last": 1, "packets": 4, "nodes": 2, "noise_floor": -110, "snr": {"n": 5, "median": 3.5, "p10": 1, "p90": 6}, "rssi": {"n": 5, "median": -100, "p10": -110, "p90": -90}}, **kw)
+    def test_compare_panel_escapes_names_and_shows_all_three_lists(self):
+        d = {"a": self.side("<img src=x onerror=alert(1)>"), "b": self.side("Bravo", noise_floor=None), "only_a": [{"name": "<b>x</b>", "snr_a": 4, "snr_b": None}], "only_b": [], "both": [{"name": "Both", "snr_a": 1, "snr_b": 2}], "counts": {"only_a": 1, "only_b": 0, "both": 1}, "note": "n"}
+        out = self.js("console.log(JSON.stringify({h: cmpHtml(%s)}));" % json.dumps(d), self.CMP())
+        h = out["h"]; self.assertNotIn("<img", h); self.assertNotIn("<b>x</b>", h); self.assertIn("&#60;img", h); self.assertIn("not known", h); self.assertIn("Heard only by B", h); self.assertIn("Heard by both", h); self.assertIn("None.", h)
+    def test_compare_empty_error_and_same_choice_states(self):
+        empty = {"a": self.side("A", packets=0, nodes=0, snr=None, rssi=None, noise_floor=None), "b": self.side("B", packets=0, nodes=0, snr=None, rssi=None), "only_a": [], "only_b": [], "both": [], "counts": {"only_a": 0, "only_b": 0, "both": 0}, "note": ""}
+        out = self.js("""
+els.cmpBox = {innerHTML: ""}; S.cmpA = "A"; S.cmpB = "A"; await cmpLoad(); const same = els.cmpBox.innerHTML;
+S.cmpB = "B"; const p = cmpLoad(); await new Promise(r => setTimeout(r, 0)); const asked = pend[0].u; pend.shift().rej(new Error("503")); await p; const err = els.cmpBox.innerHTML; const f1 = fetches;
+await cmpLoad(); const f2 = fetches;
+S.T.cmp -= 11000; const q2 = cmpLoad(); await new Promise(r => setTimeout(r, 0)); pend.shift().res(%s); await q2; const empty = els.cmpBox.innerHTML;
+console.log(JSON.stringify({same, asked, err, f1, f2, empty}));""" % json.dumps(empty), self.CMP())
+        self.assertIn("different", out["same"]); self.assertEqual("/api/compare?a=A&b=B", out["asked"]); self.assertIn("Could not load the comparison: 503", out["err"]); self.assertEqual((1, 1), (out["f1"], out["f2"])); self.assertIn("Neither repeater", out["empty"])
+    def test_compare_ignores_an_answer_for_a_choice_that_was_changed(self):
+        out = self.js("""
+els.cmpBox = {innerHTML: ""}; S.cmpA = "A"; S.cmpB = "B"; const p = cmpLoad(); await new Promise(r => setTimeout(r, 0));
+S.cmpB = "C"; S.cmpHtml = ""; S.cmpTag = ""; pend[0].res({a: {name: "late", packets: 1, nodes: 0, snr: null, rssi: null}, b: {name: "late", packets: 1, nodes: 0, snr: null, rssi: null}, only_a: [], only_b: [], both: [], counts: {only_a: 0, only_b: 0, both: 0}, note: ""}); await p;
+console.log(JSON.stringify({box: els.cmpBox.innerHTML, html: S.cmpHtml}));""", self.CMP())
+        self.assertNotIn("late", out["box"] + out["html"])
+    VFY = staticmethod(lambda: js_between("// Verified settings changes (2.41)", "function devSel(o)"))
+    def test_settings_flow_confirms_the_exact_diff_then_sends_with_confirm_and_shows_each_result(self):
+        out = self.js("""
+globalThis.rep = v => String(v ?? "").replace(/^>\\s*/, "").trim(); globalThis.loadAudit = async () => {}; globalThis.$ = () => null;
+const posts = [], asked = []; globalThis.confirm = t => { asked.push(t); return true; };
+globalThis.post = async (u, b) => { posts.push([u, b]); return b.dry ? {ok: true, dry: true, changes: {"flood.max": "9", name: "<b>Hill</b>"}, unchanged: ["tx"]}
+  : {ok: false, results: [{key: "flood.max", sent: "9", state: "verified", actual: "9"}, {key: "name", sent: "<b>Hill</b>", state: "differs", actual: "<i>old</i>"}, {key: "txdelay", sent: "1", state: "noreply", actual: null, error: "no answer"}, {key: "tx", sent: "30", state: "failed", error: "refused <x>"}]}; };
+S.sel = "D1"; S.vals = {D1: {"flood.max": "> 8", name: "> Old"}}; S.log = []; S.msg = ""; S.verify = {};
+await applySettings({"flood.max": "9", name: "<b>Hill</b>", tx: "20"});
+const badge = k => vfyBadge("D1", k);
+console.log(JSON.stringify({posts, asked, msg: S.msg, vals: S.vals.D1, b: ["flood.max", "name", "txdelay", "tx", "none"].map(badge), log: S.log.length}));""", self.VFY())
+        self.assertEqual([{"device": "D1", "changes": {"flood.max": "9", "name": "<b>Hill</b>", "tx": "20"}, "dry": True}, {"device": "D1", "changes": {"flood.max": "9", "name": "<b>Hill</b>"}, "confirm": True}], [p[1] for p in out["posts"]])
+        self.assertEqual("/api/control/apply", out["posts"][0][0]); self.assertEqual(1, len(out["asked"])); self.assertIn("flood.max: 8 -> 9", out["asked"][0]); self.assertIn("name: Old -> <b>Hill</b>", out["asked"][0]); self.assertNotIn("tx", out["asked"][0])
+        self.assertEqual("1 of 4 verified: see the fields marked below", out["msg"]); self.assertEqual("<i>old</i>", out["vals"]["name"]); self.assertEqual("9", out["vals"]["flood.max"]); self.assertEqual(4, out["log"])
+        b = out["b"]; self.assertIn("Verified", b[0]); self.assertIn("Differs", b[1]); self.assertIn("&#60;i&#62;old&#60;/i&#62;", b[1]); self.assertNotIn("<i>", b[1]); self.assertIn("No reply", b[2]); self.assertIn("within the timeout", b[2]); self.assertIn("Not applied", b[3]); self.assertIn("refused &#60;x&#62;", b[3]); self.assertEqual("", b[4])
+    def test_nothing_changed_sends_nothing_and_cancel_sends_no_second_request(self):
+        out = self.js("""
+globalThis.rep = v => String(v ?? ""); globalThis.loadAudit = async () => {}; globalThis.$ = () => null; S.sel = "D1"; S.vals = {}; S.log = []; S.verify = {};
+const posts = []; let ok = true; globalThis.confirm = () => ok;
+globalThis.post = async (u, b) => { posts.push(b); return {ok: true, dry: true, changes: ok ? {} : {a: "1"}, unchanged: []}; };
+await applySettings({tx: "20"}); const m1 = S.msg; const n1 = posts.length;
+ok = false; globalThis.post = async (u, b) => { posts.push(b); return {ok: true, dry: true, changes: {name: "x"}, unchanged: []}; }; await applySettings({name: "x"}); 
+console.log(JSON.stringify({m1, n1, n2: posts.length, m2: S.msg}));""", self.VFY())
+        self.assertEqual(("Nothing to send: every value already matches what was last read", 1, 2, "Cancelled"), (out["m1"], out["n1"], out["n2"], out["m2"]))
+    def test_the_control_page_has_the_apply_button_and_the_field_badge(self):
+        self.assertIn('data-act="applyall"', HTML); self.assertIn("${vfyBadge(d.id, k)}", HTML); self.assertNotIn('runCmd(`set ${k} ${v}`', HTML)
+    def test_notes_are_escaped_where_the_page_shows_them(self):
+        nn = js_between("const NN = ", "function vNetwork(o)")
+        out = self.js("""
+globalThis.nsNode = ""; globalThis.nsBuilt = ""; S.net = {nodes: [{key: "K1", note: "<img src=x onerror=alert(1)> & \\"q\\""}]}; S.o = {};
+els.nnList = {innerHTML: ""}; els.nnCount = {textContent: ""}; els.nnEdit = {innerHTML: "", dataset: {}};
+NN.list = [{id: "K".repeat(64), name: "<b>n</b>", note: "<script>alert(1)</script>\\nline two", ts: 1, who: "<u>w</u>"}];
+nnShow(); const list = els.nnList.innerHTML, count = els.nnCount.textContent;
+nsNode = "K1"; nnEdit(); const admin = els.nnEdit.innerHTML;
+S.o = {me: {role: "viewer"}}; els.nnEdit.dataset = {}; nnEdit(); const viewer = els.nnEdit.innerHTML;
+NN.list = []; NN.q = "zzz"; nnShow(); const none = els.nnList.innerHTML;
+console.log(JSON.stringify({list, count, admin, viewer, none}));""", nn)
+        for h in (out["list"], out["admin"], out["viewer"]): self.assertNotIn("<script", h); self.assertNotIn("<img", h); self.assertNotIn("<b>n</b>", h); self.assertNotIn("<u>", h)
+        self.assertIn("&#60;script&#62;", out["list"]); self.assertEqual("1 note", out["count"]); self.assertIn("&#60;img", out["admin"]); self.assertIn('maxlength="500"', out["admin"]); self.assertIn("Save note", out["admin"])
+        self.assertIn("&#60;img", out["viewer"]); self.assertNotIn("textarea", out["viewer"]); self.assertNotIn("Save note", out["viewer"]); self.assertIn("No note matches that search.", out["none"])
+        for frag in ("esc(x.note)", "esc(note)", "esc(nodes[l.node].note)"): self.assertIn(frag, HTML)
+        self.assertNotRegex(HTML, r"\$\{x\.note\}|\$\{note\}")

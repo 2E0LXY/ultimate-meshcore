@@ -28,7 +28,7 @@ CFG = {
 }
 LOCK = threading.RLock()
 START = time.time()
-VERSION = "2.40"
+VERSION = "2.41"
 
 # ----------------------------------------------------------------------------- state
 SYS = {}                                   # "$SYS/..." -> [value, ts]
@@ -257,6 +257,8 @@ def network_view(hours=24):
             if nm and n["name"] != n["key"][:8]: names.add(nm)
             out.append(n)
         nodes = out
+        notes = node_notes_map()
+        for n in nodes: n["note"] = notes.get(n["key"], "")
         keep = {n["key"] for n in nodes}
         links = [{"recv": a, "node": b, "hops": l["hops_min"], "hops_last": l["hops_last"], "n": l["n"], "snr": l["snr"], "rssi": l["rssi"], "first": l["first"], "last": l["last"], "types": dict(l["types"])} for (a, b), l in LINKS.items() if a in keep and b in keep]
         journeys = [dict(j) for j in list(JOURNEYS)[-80:]][::-1]
@@ -483,6 +485,7 @@ def on_publish(topic, payload, retained=False):
                     try: advert_note(did, info, now)
                     except Exception as e: sys.stderr.write("advert check: %s\n" % e)
             if direction == "rx" and raw:
+                signal_note(did, j.get("SNR"), j.get("RSSI"), now)
                 note_network(did, info, j.get("SNR"), j.get("RSSI"), now)
                 try: note_message(did, raw, j.get("SNR"), j.get("RSSI"), now)
                 except Exception as e: sys.stderr.write("message: %s\n" % e)
@@ -734,6 +737,7 @@ def db_init():
     DB.execute("CREATE TABLE IF NOT EXISTS adverts(key TEXT PRIMARY KEY, ts INTEGER, ats INTEGER, raw TEXT)")
     DB.execute("CREATE TABLE IF NOT EXISTS clockdrift(key TEXT PRIMARY KEY, ts INTEGER, samples TEXT)")
     DB.execute("CREATE TABLE IF NOT EXISTS newnodes(key TEXT PRIMARY KEY, ts INTEGER, name TEXT, kind INTEGER, rx TEXT, state TEXT)"); DB.execute("CREATE INDEX IF NOT EXISTS nn_ts ON newnodes(ts)")
+    DB.execute("CREATE TABLE IF NOT EXISTS node_notes(key TEXT PRIMARY KEY, note TEXT NOT NULL, ts INTEGER, who TEXT)")
     DB.execute("CREATE TABLE IF NOT EXISTS audit(ts INTEGER, who TEXT, action TEXT, target TEXT, detail TEXT, ok INTEGER)"); DB.execute("CREATE INDEX IF NOT EXISTS a_ts ON audit(ts)")
 
 def sysnum(topic, default=0):
@@ -1074,7 +1078,7 @@ def control_key(dev, create=False, new=False):
 # Caddy checks the password and passes the signed-in name in X-UMC-User (the public pages strip it). "admin" can do
 # everything. Any other user sees the whole network but controls only the repeaters listed for them, and can send messages.
 WEBNAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,30}$")
-OWNER_POSTS = ("/api/control", "/api/control/batch", "/api/control/preload", "/api/control/setup", "/api/messages/send", "/api/password")
+OWNER_POSTS = ("/api/control", "/api/control/batch", "/api/control/preload", "/api/control/apply", "/api/control/setup", "/api/messages/send", "/api/password")
 
 def role_of(who):
     if who == "admin": return "admin"
@@ -2032,7 +2036,7 @@ def node_stats(key, days=7):
     names = {}
     for k in set(rxs): names[k] = (DEV.get(k) or {}).get("name") or (NODES.get(k) or {}).get("name") or k[:8]
     total = sum(hourly.values())
-    return {"key": key, "name": (NODES.get(key) or {}).get("name") or key[:8], "days": days, "total": total,
+    return {"key": key, "name": (NODES.get(key) or {}).get("name") or key[:8], "note": node_notes_map().get(key, ""), "days": days, "total": total,
             "series": [{"h": h, "n": hourly.get(h, 0)} for h in range(start, now // 3600 * 3600 + 1, 3600)],
             "types": [{"type": t, "n": n} for t, n in types.most_common()],
             "hops": [{"hops": hp, "n": n} for hp, n in sorted(hops.items())],
@@ -2549,8 +2553,186 @@ def node_analytics(key, days=7, now=None):
     sn = sum(p[4] for p in pts)
     summary = {"n": sn, "avg": round(sum(r[2] for r in snr if r[1] > 0) / sn, 1), "min": min(p[2] for p in pts), "max": max(p[3] for p in pts)} if sn else None
     nd = NODES.get(key) or {}
-    return {"id": key, "name": nd.get("name") or key[:8], "days": days, "since": start, "now": now, "total": total, "hops": [{"hops": h, "n": n} for h, n in hops],
+    return {"id": key, "name": nd.get("name") or key[:8], "note": node_notes_map().get(key, ""), "days": days, "since": start, "now": now, "total": total, "hops": [{"hops": h, "n": n} for h, n in hops],
             "heatmap": {"utc": True, "days": grid}, "snr": {"points": pts, "summary": summary, "note": "SNR of packets heard with no repeater between (flood, 0 hops); history starts when this version was installed"} if pts else None}
+
+# --- 2.41: verified settings changes (pure helpers; the page shows the per-field result)
+SETTING_TOL = 1e-3
+def _setting_norm(v):
+    """A reply or a wanted value as comparable text: no '> ' prompt, no surrounding space, one space between words, lower case."""
+    if v is None: return ""
+    t = str(v).strip()
+    while t.startswith(">"): t = t[1:].lstrip()
+    return " ".join(t.lower().split())
+
+def _setting_num(t):
+    try: f = float(t)
+    except (TypeError, ValueError): return None
+    return f if f == f and abs(f) != float("inf") else None
+
+def _setting_same(a, b, tol):
+    if a == b: return True
+    x, y = _setting_num(a), _setting_num(b)
+    return x is not None and y is not None and abs(x - y) <= tol
+
+def setting_verdict(sent, actual, tol=SETTING_TOL):
+    """Did the repeater end up with what was asked? 'verified' (equal after trimming and case, numbers within tol, lists such as the
+    radio line element by element, a one-word value matching the first word of a status line such as 'on, heard 14, ...'),
+    'differs', or 'missing' when there is no usable reply."""
+    a = _setting_norm(sent); b = _setting_norm(actual)
+    if not b or b.startswith("??"): return "missing"
+    if not a: return "differs"
+    if _setting_same(a, b, tol): return "verified"
+    if "," in a:
+        pa = [x.strip() for x in a.split(",")]; pb = [x.strip() for x in b.split(",")]
+        return "verified" if len(pa) == len(pb) and all(_setting_same(x, y, tol) for x, y in zip(pa, pb)) else "differs"
+    if " " not in a:
+        first = re.split(r"[\s,]+", b, 1)[0]
+        if first and _setting_same(a, first, tol): return "verified"
+    return "differs"
+
+def settings_diff(cached, wanted, tol=SETTING_TOL):
+    """Split what the form holds into the changes to send and the keys left alone. A key is changed when its value differs from the
+    cached one or there is no usable cached value; empty values, unknown keys and non-text values are ignored."""
+    changes = {}; same = []
+    for k, v in (wanted or {}).items():
+        if k not in DEVICE_SETTING_KEYS or isinstance(v, (bool, dict, list)) or v is None: continue
+        v = str(v).strip()
+        if not v: continue
+        if setting_verdict(v, (cached or {}).get(k), tol) == "verified": same.append(k)
+        else: changes[k] = v
+    return changes, sorted(same)
+
+def apply_settings(dev, wanted, who="dashboard", confirm=False, dry=False):
+    """Change only what differs from the cached values, then read each key back and report it: verified, differs (with the value the
+    repeater reports), noreply (no answer in time) or failed. Uses send_command, so the whitelist, the confirmation rule and the audit trail are the same as for one command."""
+    dev = (dev or "").upper()
+    if not isinstance(wanted, dict) or not wanted or len(wanted) > 40: return {"ok": False, "error": "no settings to change"}
+    with LOCK: cached = dict(((SETTINGS.get(dev) or {}).get("values")) or {})
+    changes, same = settings_diff(cached, wanted)
+    bad = [k for k, v in changes.items() if not command_allowed("set %s %s" % (k, v))]
+    if bad: return {"ok": False, "error": "not a usable value for: " + ", ".join(sorted(bad))}
+    if dry or not changes: return {"ok": True, "dry": bool(dry), "changes": changes, "unchanged": same, "results": []}
+    if CONF["confirm_risky"] and not confirm: return {"ok": False, "needs_confirm": True, "error": "this changes how the repeater behaves; confirm to send it", "changes": changes, "unchanged": same}
+    results = []
+    for k, v in changes.items():
+        r = send_command(dev, "set %s %s" % (k, v), who, confirm)
+        if r.get("needs_confirm"): return {"ok": False, "needs_confirm": True, "error": r["error"], "changes": changes, "unchanged": same, "results": results}
+        if not r.get("ok"):
+            results.append({"key": k, "sent": v, "state": "noreply" if "no answer" in str(r.get("error", "")) else "failed", "actual": None, "error": r.get("error")})
+            if results[-1]["state"] == "noreply": break          # nobody is answering: do not queue up the rest
+            continue
+        g = send_command(dev, "get " + k, who, True, timeout=8, quiet=True)
+        if g.get("ok"):
+            actual = re.sub(r"^>\s*", "", str(g.get("reply") or "").strip())[:200]
+            state = setting_verdict(v, g.get("reply"))
+            results.append({"key": k, "sent": v, "state": {"missing": "differs"}.get(state, state), "actual": actual, "error": None})
+        else: results.append({"key": k, "sent": v, "state": "noreply", "actual": None, "error": g.get("error")})
+        time.sleep(.05)
+    settings_save()
+    audit(who, "settings verified", dev[:12], ", ".join("%s=%s" % (x["key"], x["state"]) for x in results)[:380], all(x["state"] == "verified" for x in results))
+    return {"ok": all(x["state"] == "verified" for x in results), "changes": changes, "unchanged": same, "results": results}
+
+# --- 2.41: node notes (any known node, any length up to NOTE_MAX; the CONF labels hold a label and note for our own repeaters only, in config.json, 300 characters)
+NOTE_MAX = 500; NOTE_ROWS_MAX = 5000
+NOTE_CTRL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f  ‪-‮⁦-⁩​-‏﻿]")
+def note_clean(note):
+    """The note as stored: text only, line breaks kept as \\n, other control and direction characters removed, trimmed. (text, error)."""
+    if not isinstance(note, str): return "", "a note is text"
+    t = NOTE_CTRL.sub("", note.replace("\r\n", "\n").replace("\r", "\n")).strip()
+    if len(t) > NOTE_MAX: return "", "a note is at most %d characters (this one is %d)" % (NOTE_MAX, len(t))
+    return t, None
+
+def node_notes_map():
+    try:
+        with LOCK: return dict(DB.execute("SELECT key, note FROM node_notes").fetchall())
+    except Exception: return {}
+
+def node_note_set(who, key, note):
+    key = str(key or "").upper()
+    if not re.match(r"^[0-9A-F]{64}$", key): return {"ok": False, "error": "id is the node's 64 character key"}
+    if key not in NODES and key not in DEV: return {"ok": False, "error": "that node has not been heard"}
+    text, err = note_clean(note)
+    if err: return {"ok": False, "error": err}
+    with LOCK:
+        if text:
+            if DB.execute("SELECT 1 FROM node_notes WHERE key=?", (key,)).fetchone() is None and DB.execute("SELECT COUNT(*) FROM node_notes").fetchone()[0] >= NOTE_ROWS_MAX: return {"ok": False, "error": "too many notes: remove some first"}
+            DB.execute("INSERT INTO node_notes(key,note,ts,who) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET note=excluded.note, ts=excluded.ts, who=excluded.who", (key, text, int(time.time()), who))
+        else: DB.execute("DELETE FROM node_notes WHERE key=?", (key,))
+    audit(who, "node note", key[:12], ("set: " + text.replace("\n", " ")[:120]) if text else "cleared")
+    return {"ok": True, "id": key, "note": text}
+
+def node_notes_view(q="", limit=200):
+    """Notes with the node's name, newest first; q matches the note, the name or the key, ignoring case."""
+    q = str(q or "").strip().lower()[:100]
+    with LOCK: rows = DB.execute("SELECT key, note, ts, who FROM node_notes ORDER BY ts DESC").fetchall()
+    out = []
+    for k, note, ts, who in rows:
+        name = (DEV.get(k) or {}).get("name") or (NODES.get(k) or {}).get("name") or k[:8]
+        if q and q not in note.lower() and q not in name.lower() and q not in k.lower(): continue
+        out.append({"id": k, "name": name, "note": note, "ts": ts, "who": who})
+        if len(out) >= limit: break
+    return {"notes": out, "q": q}
+
+# --- 2.41: repeater A/B comparison
+SIGNAL = collections.defaultdict(lambda: collections.deque(maxlen=3000))   # repeater id -> (time, snr, rssi) of packets it heard, newest last; kept in memory only
+def signal_note(did, snr, rssi, now):
+    s = snr_value(snr); r = finite_int(rssi, -200, 50) if rssi is not None else None
+    if s is None and r is None: return
+    SIGNAL[did].append((now, s, r))
+
+def percentile(vals, p):
+    """The p-th percentile (0 to 100) by linear interpolation; None for no values."""
+    v = sorted(vals)
+    if not v: return None
+    if len(v) == 1: return v[0]
+    pos = (len(v) - 1) * max(0.0, min(100.0, p)) / 100.0; lo = int(pos); hi = min(lo + 1, len(v) - 1)
+    return v[lo] + (v[hi] - v[lo]) * (pos - lo)
+
+def signal_summary(vals):
+    vals = [x for x in vals if x is not None]
+    if not vals: return None
+    r = lambda x: round(x, 1)
+    return {"n": len(vals), "median": r(percentile(vals, 50)), "p10": r(percentile(vals, 10)), "p90": r(percentile(vals, 90))}
+
+COMPARE_LIST_MAX = 300
+def compare_view(a, b, now=None, hours=24):
+    """Two of our repeaters side by side: how they hear (SNR and RSSI spread, noise floor, packets, nodes) and which nodes each hears.
+    Returns (result, None) or (None, (http status, message)). Signal spread covers what the dashboard has seen since it started (up to the last 3000 packets of each repeater)."""
+    ids = []
+    for x in (a, b):
+        x = str(x or "").strip().upper()
+        if not re.match(r"^[0-9A-F]{64}$", x): return None, (400, "a and b are repeater ids: 64 hex characters")
+        ids.append(x)
+    if ids[0] == ids[1]: return None, (400, "choose two different repeaters")
+    with LOCK:
+        if any(i not in DEV for i in ids): return None, (404, "unknown repeater")
+    now = now or time.time(); cut = now - hours * 3600; traffic_flush(); side = []
+    with LOCK:
+        for i in ids:
+            d = DEV[i]; st = d.get("stats") or {}
+            samples = [x for x in list(SIGNAL.get(i, ())) if x[0] >= cut]
+            pk, nd = DB.execute("SELECT COALESCE(SUM(n),0), COUNT(DISTINCT node) FROM traffic WHERE rx=? AND h>=?", (i, int(cut) // 3600 * 3600)).fetchone()
+            heard = {}
+            for (rx, node), l in LINKS.items():
+                if rx == i and l["last"] >= cut: heard[node] = l["snr"]
+            for (node,) in DB.execute("SELECT DISTINCT node FROM traffic WHERE rx=? AND h>=?", (i, int(cut) // 3600 * 3600)).fetchall(): heard.setdefault(node, None)
+            heard.pop(i, None)
+            nf = finite_num(st.get("noise_floor")) if "noise_floor" in st else None
+            side.append({"id": i, "name": d["name"] or i[:8], "last": d["last"], "packets": int(pk), "nodes": len(heard), "noise_floor": nf,
+                         "snr": signal_summary([x[1] for x in samples]), "rssi": signal_summary([x[2] for x in samples]), "_heard": heard})
+    ha, hb = side[0].pop("_heard"), side[1].pop("_heard")
+    def row(k, sa, sb):
+        n = NODES.get(k) or {}
+        return {"id": k, "name": n.get("name") or (DEV.get(k) or {}).get("name") or k[:8], "type": n.get("type", 0), "snr_a": sa, "snr_b": sb}
+    best = lambda r: -(max([x for x in (r["snr_a"], r["snr_b"]) if x is not None] or [-999]))
+    only_a = sorted((row(k, ha[k], None) for k in ha if k not in hb), key=lambda r: (best(r), r["name"].lower()))
+    only_b = sorted((row(k, None, hb[k]) for k in hb if k not in ha), key=lambda r: (best(r), r["name"].lower()))
+    both = sorted((row(k, ha[k], hb[k]) for k in ha if k in hb), key=lambda r: (best(r), r["name"].lower()))
+    cap = lambda l: l[:COMPARE_LIST_MAX]
+    return {"now": now, "hours": hours, "a": side[0], "b": side[1], "only_a": cap(only_a), "only_b": cap(only_b), "both": cap(both),
+            "counts": {"only_a": len(only_a), "only_b": len(only_b), "both": len(both)},
+            "note": "Signal spread is from packets heard since the dashboard started (up to 3000 per repeater); best SNR is the best heard in that time."}, None
 
 def node_choices(limit=60, now=None):
     """Nodes with the most traffic in the last 7 days, for the picker."""
@@ -3318,7 +3500,7 @@ def public_overview():
 
 def public_network_view():
     n = network_view()
-    nodes = [{k: v for k, v in node.items() if k not in ("lat", "lon")} for node in n["nodes"]]
+    nodes = [{k: v for k, v in node.items() if k not in ("lat", "lon", "note")} for node in n["nodes"]]
     return {"now": n["now"], "nodes": nodes, "links": n["links"], "journeys": n["journeys"]}
 
 # ----------------------------------------------------------------------------- HTTP
@@ -3394,6 +3576,11 @@ class H(BaseHTTPRequestHandler):
                 dev = str(body.get("device", "")).upper()
                 if dev in DEV: threading.Thread(target=preload_settings, args=(dev, True), daemon=True).start()
                 return self.send(200, '{"ok":true}')
+            if p == "/api/control/apply":
+                dev = str(body.get("device", "")).upper()
+                return self.send(200, json.dumps(apply_settings(dev, body.get("changes"), who, bool(body.get("confirm")), bool(body.get("dry")))))
+            if p == "/api/node/note":
+                return self.send(200, json.dumps(node_note_set(who, body.get("id"), body.get("note"))))
             if p == "/api/control/batch":
                 cmds = [str(c) for c in (body.get("cmds") or [])][:30]; res = []
                 for c in cmds:
@@ -3496,6 +3683,10 @@ class H(BaseHTTPRequestHandler):
                 if not key: return self.send(200, json.dumps({"nodes": node_choices()}))
                 if not re.match(r"^[0-9A-F]{64}$", key): return self.send(400, '{"error":"id is the node\'s 64 character key"}')
                 return self.send(200, json.dumps(node_analytics(key, q.get("days", ["7"])[0])))
+            if u.path == "/api/node/notes": return self.send(200, json.dumps(node_notes_view(q.get("q", [""])[0], qnum(q, "limit", 200, 1, 500, True))))
+            if u.path == "/api/compare":
+                res, err = compare_view(q.get("a", [""])[0], q.get("b", [""])[0])
+                return self.send(err[0], json.dumps({"error": err[1]})) if err else self.send(200, json.dumps(res))
             if u.path == "/api/watchtower": return self.send(200, json.dumps(cached_view("watchtower", watchtower_view)))
             if u.path == "/api/routes": return self.send(200, json.dumps(cached_view("routes", route_view)))
             if u.path == "/api/battery": return self.send(200, json.dumps(battery_view(qnum(q, "hours", 24, 1, 168, True))))

@@ -22,5 +22,9 @@ Two dark themes, switchable at runtime on every surface. Tokens live in `tokens.
 
 ## Switching
 - Dash and repeater web panel: a theme switch in the header (and Settings) sets `data-theme="overview|analytics"` on `<html>`, stored in `localStorage["umc-theme"]` (try/catch; fall back to default), applied before first paint to avoid a flash. Public viewer follows the same switch.
+- Display options (dash, 2.41): two toggles next to the theme switch (and in Settings > Appearance), **High contrast** and **Large text**, stored together as JSON in `localStorage["umc-a11y"]` (`{"contrast":true,"text":true}`, try/catch; off by default) and applied before first paint as `html[data-contrast="high"]` and `html[data-text="large"]`. They work with both themes and with each other.
+  - High contrast uses the `highContrast` block in `tokens.json` (one set of overrides per theme, same token names): near-black surfaces, white `ink`, `muted` at least 7:1 and every body-text pair at least 7:1 (WCAG AAA), `border`, `accent` and `track` at least 3:1 against the surfaces so controls and bars stay visible, a 3 px focus ring and underlined links. The dash test `HighContrast` checks the maths for both themes and that the page holds exactly the JSON values.
+  - Large text raises the root font size to 125 % (all text sizes outside the chart labels are in `rem`), lets table cells wrap and keeps inputs inside their panel, so a 390 px phone screen does not scroll sideways.
+  - The public viewer does not carry these options yet; the Android app and T-Deck are unchanged.
 - Android: Settings > Appearance, stored in app prefs, applied through the Compose theme.
 - T-Deck: Settings screen entry and CLI `set theme overview|analytics` (stored in prefs).

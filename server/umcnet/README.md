@@ -76,9 +76,9 @@ SQLite under `/var/lib/umcnet-dash`. About 20 MB of memory.
 | Tab | What it shows |
 |---|---|
 | Overview | Repeaters and clients online, packets and messages a minute, dials for CPU, memory, disk, load, certificate and logins, a live data-flow diagram, the checks, charts per repeater and bandwidth, the latest events |
-| Network | A map of every node the repeaters hear, with a line for each link coloured by hops (green direct, blue 1 hop, purple 2, amber 3, orange 4+), filters, a table of links and the journey of each packet |
-| Repeaters | One card per repeater: device id, model, firmware, radio, battery, uptime, noise floor, airtime, counters, clock, packet types; which repeaters hear the same packets and how many hear each |
-| Control | Preloaded settings for every online repeater, complete signed CLI, quick actions, firmware check/install/rollback, labels and the redacted audit trail |
+| Network | A map of every node the repeaters hear, with a line for each link coloured by hops (green direct, blue 1 hop, purple 2, amber 3, orange 4+), filters, a table of links and the journey of each packet; **Node notes**: a free-text note (500 characters, stored in the dashboard database so it is in the backup) on any node, written by the administrator, readable by everyone who signs in, searchable |
+| Repeaters | A **Compare** panel (two repeaters side by side: median and 10th/90th percentile SNR, RSSI, noise floor, packets and nodes in 24 hours, and the nodes only A hears, only B hears, or both hear); one card per repeater: device id, model, firmware, radio, battery, uptime, noise floor, airtime, counters, clock, packet types; which repeaters hear the same packets and how many hear each |
+| Control | Preloaded settings for every online repeater, complete signed CLI, quick actions, firmware check/install/rollback, labels and the redacted audit trail. **Apply changes** sends only the fields you changed and reads each back: verified, differs (shows the value the repeater reports) or no reply |
 | Clients | Everything connected to the broker: account, address, since when, keepalive, protocol, logins in the last hour |
 | Accounts | Every account with its role, bound device id, whether it is online, last login and last data |
 | Traffic | Live packets with the sender (an advert's name, or a hash matched to a known repeater) and the repeater that passed it on; packet types; delivery delay |
@@ -95,6 +95,9 @@ wrong, and messages the broker drops.
 Limits: a publish that the access list silently drops is not logged by Mosquitto, so it cannot be shown. The
 history starts when the dashboard is installed.
 
+
+Display options (2.41): next to the theme switch, **High contrast** (white on black, strong borders, text at least 7:1) and **Large text**
+(root font 125 %), kept in this browser and applied before the page paints. Both work with both themes.
 
 ## Controlling repeaters, approvals and settings (dashboard 2.3)
 

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script>(function(){var t="overview";try{var s=localStorage.getItem("umc-theme");if(s==="overview"||s==="analytics")t=s}catch(e){}document.documentElement.setAttribute("data-theme",t)})()</script>
+<script>(function(){var t="overview";try{var s=localStorage.getItem("umc-theme");if(s==="overview"||s==="analytics")t=s}catch(e){}document.documentElement.setAttribute("data-theme",t);try{var a=JSON.parse(localStorage.getItem("umc-a11y")||"{}");if(a&&a.contrast===true)document.documentElement.setAttribute("data-contrast","high");if(a&&a.text===true)document.documentElement.setAttribute("data-text","large")}catch(e){}})()</script>
 <title>UMC Net dashboard</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%A1%3C/text%3E%3C/svg%3E">
 <style>/* ---- Themes: values from docs/umc/theme/tokens.json (single source of truth; keep every surface in step) ---- */
 html[data-theme="overview"],html:not([data-theme]){color-scheme:dark;--page:#05070c;--surface:#0e1626;--surface2:#131c2e;--sidebar:#0f1522;--card:#0a0c11;--border:#1a2030;--chip:#1a1d24;--track:#23262d;--ink:#ffffff;--muted:#a0a9bb;--faint:#808aa0;--accent:#2563eb;--accent-ink:#ffffff;--nav-active:#2563eb;--nav-active-ink:#ffffff;--ok:#22c55e;--ok-bg:#0d2a1b;--warn:#f59e0b;--warn-bg:#2b2108;--bad:#ef4444;--bad-bg:#2b0f15;--s1:#4f46e5;--s2:#3b82f6;--s3:#06b6d4;--s4:#22d3ee;--s5:#a78bfa;--s6:#f59e0b;--radius:14px;--radius-sm:8px;--radius-pill:999px}
@@ -8,63 +8,63 @@ html[data-theme="analytics"]{color-scheme:dark;--page:#f3f4f6;--surface:#0b0b0d;
 /* ---- Dashboard: dials, charts, connections and data flow. Colours come only from the theme tokens above. ---- */
 :root{--g:var(--ok);--g2:var(--ok);--am:var(--warn);--rd:var(--bad);--bl:var(--s2);--pu:var(--s5);--cd:var(--card);--ln:var(--border);--tx:var(--ink);--mu:var(--muted);--ac:var(--accent);--link:color-mix(in srgb,var(--accent) 45%,var(--ink));--ring:color-mix(in srgb,var(--ink) 22%,transparent);--shade:rgba(0,0,0,.45)}
 html{background:var(--page)}
-body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;background:var(--page);color:var(--ink);font:.875rem/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:1560px;margin:0 auto;padding:18px}
 .dash2{display:grid;grid-template-columns:224px minmax(0,1fr);grid-template-rows:auto auto 1fr;color:var(--ink);border-radius:var(--radius);background:linear-gradient(160deg,var(--surface2),var(--surface));border:1px solid var(--border);box-shadow:0 24px 60px var(--shade)}
 .dash2>.hd,.dash2>#enrolBar,.dash2>#body{grid-column:2;min-width:0}
 .dash2>.hd{padding:22px 22px 0}.dash2>#enrolBar:not(:empty){padding:0 22px}.dash2>#body{padding:0 22px 22px}
 .dash2 a{color:var(--link)}.dash2 .row a{margin-right:14px}
 .dash2 .hd{display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
-.dash2 .hd h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}.dash2 .hd h1 span{color:var(--ink)}
-.dash2 .hd p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.dash2 .hd h1{margin:0;font-size:1.625rem;font-weight:700;letter-spacing:-.01em}.dash2 .hd h1 span{color:var(--ink)}
+.dash2 .hd p{margin:3px 0 0;color:var(--muted);font-size:0.8125rem}
 .dash2 .hd>div:first-child{flex:1 1 300px;min-width:0}.dash2 .hd .sp{display:none}
-.dash2 .pl{display:inline-flex;gap:6px;align-items:center;padding:4px 11px;border-radius:var(--radius-pill);background:var(--chip);border:1px solid var(--border);color:var(--muted);font-size:12px}
+.dash2 .pl{display:inline-flex;gap:6px;align-items:center;padding:4px 11px;border-radius:var(--radius-pill);background:var(--chip);border:1px solid var(--border);color:var(--muted);font-size:0.75rem}
 .dash2 .pl.ok{color:var(--ok);background:var(--ok-bg)}.dash2 .pl.warn{color:var(--warn);background:var(--warn-bg)}.dash2 .pl.bad{color:var(--bad);background:var(--bad-bg)}
 .dash2 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
 .dash2 .dot.ok{background:var(--ok);color:var(--ok)}.dash2 .dot.warn{background:var(--warn);color:var(--warn)}.dash2 .dot.bad{background:var(--bad);color:var(--bad)}.dash2 .dot.idle{background:var(--faint);color:var(--faint)}
-.dash2 .tool{background:var(--chip);color:var(--muted);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 11px;cursor:pointer;font-size:12px}
+.dash2 .tool{background:var(--chip);color:var(--muted);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 11px;cursor:pointer;font-size:0.75rem}
 .dash2 .tool:hover{border-color:var(--faint);color:var(--ink)}
 #refresh,.dash2 .tool.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#refresh:hover{color:var(--accent-ink);filter:brightness(1.1)}
 .dash2 .rng,.themesw{display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius-pill);background:var(--chip);border:1px solid var(--border)}
-.dash2 .rng button,.themesw button{background:transparent;color:var(--muted);border:0;border-radius:var(--radius-pill);padding:4px 12px;cursor:pointer;font-size:12px}
+.dash2 .rng button,.themesw button{background:transparent;color:var(--muted);border:0;border-radius:var(--radius-pill);padding:4px 12px;cursor:pointer;font-size:0.75rem}
 .dash2 .rng button:hover,.themesw button:hover{color:var(--ink)}
 .dash2 .rng button.on,.themesw button[aria-pressed=true]{color:var(--nav-active-ink);background:var(--nav-active);box-shadow:inset 0 0 0 1px var(--ring)}
 .dash2 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:14px}
 .tile{border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;background:var(--card)}
 .dash2 .k,.dash2 .pn{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
 .dash2 .k{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;position:relative}.dash2 .k>div:nth-child(2){display:contents}
-.dash2 .k .ic{width:26px;height:26px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--link);display:grid;place-items:center;font-size:14px}
-.dash2 .k small{color:var(--muted);font-size:13px;display:block}.dash2 .k b{grid-column:1/-1;font-size:30px;font-weight:700;line-height:1.15;display:block}
+.dash2 .k .ic{width:26px;height:26px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--link);display:grid;place-items:center;font-size:0.875rem}
+.dash2 .k small{color:var(--muted);font-size:0.8125rem;display:block}.dash2 .k b{grid-column:1/-1;font-size:1.875rem;font-weight:700;line-height:1.15;display:block}
 .dash2 .k .tr{grid-column:1/-1;justify-self:start}
-.dash2 .tr{font-size:12px;color:var(--muted)}
+.dash2 .tr{font-size:0.75rem;color:var(--muted)}
 .dash2 .tr.up,.dash2 .tr.down,.dash2 .tr.bad{display:inline-flex;gap:4px;align-items:center;padding:1px 9px;border-radius:var(--radius-pill);font-weight:600}
-.dash2 .tr.up{color:var(--ok);background:var(--ok-bg)}.dash2 .tr.up:before{content:"\25B2";font-size:8px}
-.dash2 .tr.down{color:var(--warn);background:var(--warn-bg)}.dash2 .tr.down:before{content:"\25BC";font-size:8px}
-.dash2 .tr.bad{color:var(--bad);background:var(--bad-bg)}.dash2 .tr.bad:before{content:"\25BC";font-size:8px}
+.dash2 .tr.up{color:var(--ok);background:var(--ok-bg)}.dash2 .tr.up:before{content:"\25B2";font-size:0.5rem}
+.dash2 .tr.down{color:var(--warn);background:var(--warn-bg)}.dash2 .tr.down:before{content:"\25BC";font-size:0.5rem}
+.dash2 .tr.bad{color:var(--bad);background:var(--bad-bg)}.dash2 .tr.bad:before{content:"\25BC";font-size:0.5rem}
 .dash2 .k svg.sp{position:absolute;right:14px;bottom:12px;width:56px;height:22px;opacity:.85}
 .dash2 .panels{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
 .dash2 .s12{grid-column:span 12}.dash2 .s8{grid-column:span 8}.dash2 .s7{grid-column:span 7}.dash2 .s6{grid-column:span 6}.dash2 .s5{grid-column:span 5}.dash2 .s4{grid-column:span 4}
 @media(max-width:1000px){.dash2 .s8,.dash2 .s7,.dash2 .s6,.dash2 .s5,.dash2 .s4{grid-column:span 12}}
-.dash2 .pn h3{margin:0 0 12px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px}.dash2 .pn h3 em{font-style:normal;color:var(--muted);font-weight:400;font-size:12px;margin-left:auto;text-align:right}
+.dash2 .pn h3{margin:0 0 12px;font-size:0.9375rem;font-weight:600;display:flex;align-items:center;gap:10px}.dash2 .pn h3 em{font-style:normal;color:var(--muted);font-weight:400;font-size:0.75rem;margin-left:auto;text-align:right}
 .dash2 .pn h3:before{content:"";flex:none;width:26px;height:26px;border-radius:var(--radius-sm);background:radial-gradient(circle,var(--link) 0 3px,transparent 3.5px),color-mix(in srgb,var(--accent) 16%,transparent)}
 .dash2 .chart{position:relative}.dash2 .chart>svg{width:100%;height:auto;display:block}
 .dash2 .gl{stroke:var(--border);stroke-width:1}.dash2 .ax{fill:var(--muted);font-size:10px}
-.dash2 .empty{padding:36px 10px;text-align:center;color:var(--muted);font-size:13px}
-.dash2 .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 9px;font-size:12px;white-space:nowrap;z-index:5;display:none;box-shadow:0 6px 18px var(--shade)}
-.dash2 .lgd{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}.dash2 .lgd i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.dash2 .empty{padding:36px 10px;text-align:center;color:var(--muted);font-size:0.8125rem}
+.dash2 .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 9px;font-size:0.75rem;white-space:nowrap;z-index:5;display:none;box-shadow:0 6px 18px var(--shade)}
+.dash2 .lgd{display:flex;gap:14px;flex-wrap:wrap;font-size:0.75rem;color:var(--muted);margin-top:4px}.dash2 .lgd i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .dash2 .dials{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
 .dash2 .gauge{text-align:center}.dash2 .gauge svg{width:100%;max-width:170px}
 .dash2 .gt{fill:none;stroke:var(--track);stroke-width:9;stroke-linecap:round}.dash2 .gv{fill:none;stroke-width:9;stroke-linecap:round}
 .dash2 .gn{fill:var(--ink);font-size:19px;font-weight:700}.dash2 .gs{fill:var(--muted);font-size:7.5px}
-.dash2 .gl2{color:var(--muted);font-size:12px;margin-top:-6px}
+.dash2 .gl2{color:var(--muted);font-size:0.75rem;margin-top:-6px}
 .dash2 .dn{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.dash2 .dn svg{width:150px;flex:none}
-.dash2 .dn ul{list-style:none;margin:0;padding:0;font-size:12.5px;flex:1;min-width:140px}.dash2 .dn li{display:flex;gap:7px;align-items:center;padding:2px 0}.dash2 .dn li b{margin-left:auto;font-weight:600}.dash2 .dn li s{text-decoration:none;color:var(--muted)}
+.dash2 .dn ul{list-style:none;margin:0;padding:0;font-size:0.7812rem;flex:1;min-width:140px}.dash2 .dn li{display:flex;gap:7px;align-items:center;padding:2px 0}.dash2 .dn li b{margin-left:auto;font-weight:600}.dash2 .dn li s{text-decoration:none;color:var(--muted)}
 .dash2 .dn .ct{fill:var(--ink);font-size:18px;font-weight:700}.dash2 .dn .cs{fill:var(--muted);font-size:7px}
-.dash2 table{width:100%;border-collapse:collapse;font-size:13px}.dash2 th{color:var(--muted);font-weight:500;text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:6px}.dash2 td{white-space:nowrap}.dash2 td b{white-space:normal}.dash2 td{padding:9px 6px;border-top:1px solid var(--border)}
+.dash2 table{width:100%;border-collapse:collapse;font-size:0.8125rem}.dash2 th{color:var(--muted);font-weight:500;text-align:left;font-size:0.6875rem;letter-spacing:.05em;text-transform:uppercase;padding:6px}.dash2 td{white-space:nowrap}.dash2 td b{white-space:normal}.dash2 td{padding:9px 6px;border-top:1px solid var(--border)}
 .dash2 .bar{height:6px;border-radius:var(--radius-pill);background:var(--track);min-width:70px}.dash2 .bar i{display:block;height:100%;border-radius:var(--radius-pill);background:var(--s1)}
-.dash2 .tag{display:inline-block;padding:1px 9px;border-radius:var(--radius-pill);font-size:11px;background:var(--ok-bg);color:var(--ok)}.dash2 .tag.tx{background:var(--warn-bg);color:var(--warn)}
+.dash2 .tag{display:inline-block;padding:1px 9px;border-radius:var(--radius-pill);font-size:0.6875rem;background:var(--ok-bg);color:var(--ok)}.dash2 .tag.tx{background:var(--warn-bg);color:var(--warn)}
 .dash2 .conn{display:flex;flex-direction:column;gap:2px}.dash2 .conn div{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:7px 4px;border-top:1px solid var(--border)}.dash2 .conn div:first-child{border-top:0}
-.dash2 .conn b{font-weight:600;white-space:nowrap}.dash2 .conn span{color:var(--muted);font-size:12px;margin-left:auto;text-align:right;overflow-wrap:anywhere;max-width:100%}@media(max-width:700px){.dash2 .conn span{flex-basis:100%;margin-left:0;text-align:left}}
+.dash2 .conn b{font-weight:600;white-space:nowrap}.dash2 .conn span{color:var(--muted);font-size:0.75rem;margin-left:auto;text-align:right;overflow-wrap:anywhere;max-width:100%}@media(max-width:700px){.dash2 .conn span{flex-basis:100%;margin-left:0;text-align:left}}
 .dash2 .flow svg{width:100%;height:auto}
 .dash2 .fn rect{fill:var(--surface2);stroke:var(--border);stroke-width:1.2}.dash2 .fn.off rect{stroke:var(--border);fill:var(--surface)}.dash2 .fn text{fill:var(--ink);font-size:12px;font-weight:600}.dash2 .fn .sb{fill:var(--muted);font-size:10px;font-weight:400}
 .dash2 .fn.hub rect{stroke:var(--accent);stroke-width:2}
@@ -72,39 +72,39 @@ body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-
 .dash2 .fe.tx.on{stroke:var(--s3)}.dash2 .fe.net.on{stroke:var(--s2)}
 .dash2 .fl{fill:var(--muted);font-size:10px}
 @keyframes dfl{to{stroke-dashoffset:-32}}
-.dash2 .digi{white-space:nowrap;font-family:ui-monospace,Consolas,monospace;font-size:30px;letter-spacing:2px;color:var(--ink)}
+.dash2 .digi{white-space:nowrap;font-family:ui-monospace,Consolas,monospace;font-size:1.875rem;letter-spacing:2px;color:var(--ink)}
 .dash2 .qa{display:flex;gap:8px;flex-wrap:wrap}
 .dash2 .enrolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--chip);border:1px solid var(--accent);border-radius:var(--radius-sm);padding:9px 14px;margin:0 0 14px}.dash2 .enrolbar b{color:var(--link)}.dash2 .enrolbar .sp{flex:1}
 .dash2 .warnb{background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn);border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:12px}
 .dash2 .fe.on{marker-end:url(#dar-g)}.dash2 .fe.tx.on{marker-end:url(#dar-a)}.dash2 .fe.net.on{marker-end:url(#dar-b)}
 /* tab buttons (also used inline for the repeater picker); the top-level list becomes the sidebar */
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
-.tabs button{background:var(--chip);color:var(--muted);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 14px;cursor:pointer;font-size:13px}
+.tabs button{background:var(--chip);color:var(--muted);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 14px;cursor:pointer;font-size:0.8125rem}
 .tabs button:hover{border-color:var(--faint);color:var(--ink)}
 .tabs button.on,.tabs button.on:hover{background:var(--nav-active);color:var(--nav-active-ink);border-color:var(--nav-active);box-shadow:inset 0 0 0 1px var(--ring)}
 .dash2>.tabs{grid-column:1;grid-row:1/4;flex-direction:column;flex-wrap:nowrap;gap:2px;align-content:flex-start;margin:0;padding:18px 12px;background:var(--sidebar);border-right:1px solid var(--border);border-radius:var(--radius) 0 0 var(--radius)}
-.dash2>.tabs button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--radius-sm);padding:0 12px;min-height:38px;font-size:14px}
+.dash2>.tabs button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--radius-sm);padding:0 12px;min-height:38px;font-size:0.875rem}
 .dash2>.tabs button:hover{background:var(--chip);color:var(--ink)}
 .dash2>.tabs button.on,.dash2>.tabs button.on:hover{background:var(--nav-active);color:var(--nav-active-ink);font-weight:600;box-shadow:none}
 .dash2>.tabs button .tag{margin-left:auto}
-.navbrand{display:flex;align-items:center;gap:10px;padding:2px 8px 14px;font-weight:700;font-size:15px}.navbrand i{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-style:normal;font-size:15px}
-.navlbl{padding:16px 12px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.navbrand{display:flex;align-items:center;gap:10px;padding:2px 8px 14px;font-weight:700;font-size:0.9375rem}.navbrand i{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-style:normal;font-size:0.9375rem}
+.navlbl{padding:16px 12px 6px;font-size:0.6875rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 @media(max-width:1000px){.dash2{grid-template-columns:184px minmax(0,1fr)}}
 @media(max-width:700px){.wrap{padding:0}.dash2{display:block;border-radius:0;border-width:0}.dash2>.hd{padding:14px 12px 0}.dash2>#enrolBar:not(:empty){padding:0 12px}.dash2>#body{padding:0 12px 16px}
-  .dash2>.tabs{flex-direction:row;flex-wrap:wrap;gap:6px;padding:12px;border-right:0;border-bottom:1px solid var(--border);border-radius:0}.dash2>.tabs button{width:auto;min-height:0;padding:7px 12px;background:var(--chip);border:1px solid var(--border);font-size:13px}.dash2>.tabs button.on{background:var(--nav-active);border-color:var(--nav-active);box-shadow:inset 0 0 0 1px var(--ring)}.navbrand,.navlbl{display:none}.dash2 .hd h1{font-size:22px}.dash2 .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dash2 .k{padding:14px}.dash2 .k b{font-size:24px}}
+  .dash2>.tabs{flex-direction:row;flex-wrap:wrap;gap:6px;padding:12px;border-right:0;border-bottom:1px solid var(--border);border-radius:0}.dash2>.tabs button{width:auto;min-height:0;padding:7px 12px;background:var(--chip);border:1px solid var(--border);font-size:0.8125rem}.dash2>.tabs button.on{background:var(--nav-active);border-color:var(--nav-active);box-shadow:inset 0 0 0 1px var(--ring)}.navbrand,.navlbl{display:none}.dash2 .hd h1{font-size:1.375rem}.dash2 .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dash2 .k{padding:14px}.dash2 .k b{font-size:1.5rem}}
 .s3{grid-column:span 3}.s5{grid-column:span 5}
 @media(max-width:1000px){.dash2 .s3{grid-column:span 12}}
-.q{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:7px;border-radius:50%;border:1px solid var(--faint);background:transparent;color:var(--muted);font:700 11px/1 system-ui,sans-serif;cursor:pointer;vertical-align:middle;padding:0}
+.q{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:7px;border-radius:50%;border:1px solid var(--faint);background:transparent;color:var(--muted);font:700 .6875rem/1 system-ui,sans-serif;cursor:pointer;vertical-align:middle;padding:0}
 .q:hover{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.helppop{position:absolute;z-index:999;width:min(380px,92vw);max-height:70vh;overflow:auto;padding:12px 14px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--accent);color:var(--ink);box-shadow:0 12px 36px var(--shade);font-size:13px;line-height:1.45}
-.helppop h4{margin:10px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--link)}.helppop h4:first-child{margin-top:0}.helppop p,.helppop li{margin:2px 0 9px}.helppop p:last-child{margin-bottom:0}.helppop ol{margin:0;padding-left:18px}.helppop .see{color:var(--muted)}.helppop b{color:var(--ink)}
+.helppop{position:absolute;z-index:999;width:min(380px,92vw);max-height:70vh;overflow:auto;padding:12px 14px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--accent);color:var(--ink);box-shadow:0 12px 36px var(--shade);font-size:0.8125rem;line-height:1.45}
+.helppop h4{margin:10px 0 4px;font-size:0.6875rem;letter-spacing:.06em;text-transform:uppercase;color:var(--link)}.helppop h4:first-child{margin-top:0}.helppop p,.helppop li{margin:2px 0 9px}.helppop p:last-child{margin-bottom:0}.helppop ol{margin:0;padding-left:18px}.helppop .see{color:var(--muted)}.helppop b{color:var(--ink)}
 .dash2 .tool.danger{border-color:var(--bad);color:var(--bad)}.dash2 .tool.danger:hover{background:var(--bad);color:var(--accent-ink)}
 .dash2 select,.dash2 input[type=text],.dash2 input:not([type]),.dash2 input[type=password],.dash2 textarea{background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 8px}
-.dash2 code{background:var(--chip);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:12px;color:var(--ink)}
+.dash2 code{background:var(--chip);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:0.75rem;color:var(--ink)}
 .dash2 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dash2{accent-color:var(--accent)}
 .dash2 .conn b{white-space:nowrap}
-.umcpop .leaflet-popup-content-wrapper{background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius)}.umcpop .leaflet-popup-tip{background:var(--surface)}.umcpop .leaflet-popup-content{margin:12px 14px;max-height:430px;overflow:auto}.pop h3{margin:0 0 6px;font-size:15px}.pop h4{margin:10px 0 3px;font-size:12px;color:var(--muted)}.pp{border-collapse:collapse;width:100%}.pp td{padding:2px 10px 2px 0;font-size:12px;vertical-align:top;border:0;white-space:normal;overflow-wrap:anywhere}.pp td:first-child{white-space:nowrap}
+.umcpop .leaflet-popup-content-wrapper{background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius)}.umcpop .leaflet-popup-tip{background:var(--surface)}.umcpop .leaflet-popup-content{margin:12px 14px;max-height:430px;overflow:auto}.pop h3{margin:0 0 6px;font-size:0.9375rem}.pop h4{margin:10px 0 3px;font-size:0.75rem;color:var(--muted)}.pp{border-collapse:collapse;width:100%}.pp td{padding:2px 10px 2px 0;font-size:0.75rem;vertical-align:top;border:0;white-space:normal;overflow-wrap:anywhere}.pp td:first-child{white-space:nowrap}
 @keyframes newmsg{from{background:color-mix(in srgb,var(--accent) 24%,transparent)}to{background:transparent}}tr.newmsg td{animation:newmsg 4s ease-out}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
@@ -133,8 +133,8 @@ body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-
 .neonchat #msgBar>div:nth-child(2){background:rgba(0,0,0,.4)!important;border:1px solid color-mix(in srgb,var(--b) 55%,transparent)!important;box-shadow:0 0 calc(14px * var(--glow)) color-mix(in srgb,var(--b) 20%,transparent)}
 .neonchat #msgSend{background:var(--btn);color:var(--btn-ink);border:0;border-radius:10px;padding:7px 18px;font-weight:700;letter-spacing:.04em;box-shadow:0 0 calc(14px * var(--glow)) color-mix(in srgb,var(--a) 65%,transparent);cursor:pointer}
 .neonchat .tag{background:color-mix(in srgb,var(--a) 14%,transparent);color:var(--a2);border:1px solid color-mix(in srgb,var(--a) 45%,transparent)}
-.nc-themes{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:12px;color:var(--muted)}
-.nc-themes button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--chip);color:var(--muted);border-radius:999px;padding:3px 10px 3px 4px;font-size:12px;cursor:pointer}
+.nc-themes{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:0.75rem;color:var(--muted)}
+.nc-themes button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--chip);color:var(--muted);border-radius:999px;padding:3px 10px 3px 4px;font-size:0.75rem;cursor:pointer}
 .nc-themes button i{width:16px;height:16px;border-radius:50%;display:inline-block}
 .nc-themes button.on{border-color:var(--a);color:var(--a2);box-shadow:0 0 10px color-mix(in srgb,var(--a) 45%,transparent)}
 .nc-stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid color-mix(in srgb,var(--a) 30%,transparent);background:var(--stage)}
@@ -143,31 +143,31 @@ body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-
 #msgFeed{position:relative;height:62vh;min-height:320px;overflow-y:auto;padding:18px 16px 10px;scroll-behavior:smooth}
 .nc-msg{display:flex;flex-direction:column;max-width:72%;margin:0 0 16px;align-items:flex-start}
 .nc-msg.tx{margin-left:auto;align-items:flex-end}
-.nc-meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:0 8px 5px;font-size:12px;color:var(--meta)}
-.nc-who{color:var(--a2);text-shadow:0 0 calc(8px * var(--glow)) var(--a);font-size:13px}
+.nc-meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:0 8px 5px;font-size:0.75rem;color:var(--meta)}
+.nc-who{color:var(--a2);text-shadow:0 0 calc(8px * var(--glow)) var(--a);font-size:0.8125rem}
 .nc-msg.tx .nc-who{color:var(--b2);text-shadow:0 0 calc(8px * var(--glow)) var(--b)}
-.nc-chip{padding:1px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--b) 50%,transparent);color:var(--b2);background:color-mix(in srgb,var(--b) 9%,transparent);font-size:11px}
+.nc-chip{padding:1px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--b) 50%,transparent);color:var(--b2);background:color-mix(in srgb,var(--b) 9%,transparent);font-size:0.6875rem}
 .nc-chip.reg{border-color:color-mix(in srgb,var(--a) 50%,transparent);color:var(--a2);background:color-mix(in srgb,var(--a) 9%,transparent)}
 .nc-time{color:var(--muted);font-variant-numeric:tabular-nums}
 .nc-bubble{position:relative;padding:12px 16px;border-radius:18px;border:2px solid var(--a);background:var(--fill-rx);box-shadow:0 0 calc(14px * var(--glow)) color-mix(in srgb,var(--a) 65%,transparent),0 0 calc(32px * var(--glow)) color-mix(in srgb,var(--a) 25%,transparent),inset 0 0 calc(20px * var(--glow)) color-mix(in srgb,var(--b) 25%,transparent);backdrop-filter:blur(3px)}
 .nc-bubble::after{content:"";position:absolute;bottom:-11px;left:22px;width:18px;height:18px;border-right:2px solid var(--a);border-bottom:2px solid var(--a);transform:skewX(35deg) rotate(45deg) scale(.8);border-bottom-right-radius:4px;background:var(--tail-rx)}
 .nc-msg.tx .nc-bubble{border-color:var(--b);background:var(--fill-tx);box-shadow:0 0 calc(14px * var(--glow)) color-mix(in srgb,var(--b) 65%,transparent),0 0 calc(32px * var(--glow)) color-mix(in srgb,var(--b) 25%,transparent),inset 0 0 calc(20px * var(--glow)) color-mix(in srgb,var(--a) 25%,transparent)}
 .nc-msg.tx .nc-bubble::after{left:auto;right:22px;border-color:var(--b);background:var(--tail-tx);transform:skewX(-35deg) rotate(45deg) scale(.8)}
-.nc-text{font-family:var(--font);font-size:14.5px;line-height:1.5;color:var(--txt-rx);text-shadow:0 0 calc(6px * var(--glow)) color-mix(in srgb,var(--b) 60%,transparent);white-space:pre-wrap;word-break:break-word}
+.nc-text{font-family:var(--font);font-size:0.9062rem;line-height:1.5;color:var(--txt-rx);text-shadow:0 0 calc(6px * var(--glow)) color-mix(in srgb,var(--b) 60%,transparent);white-space:pre-wrap;word-break:break-word}
 .nc-msg.tx .nc-text{color:var(--txt-tx);text-shadow:0 0 calc(6px * var(--glow)) color-mix(in srgb,var(--a) 60%,transparent)}
-.nc-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 8px 0;font-size:11.5px;color:var(--muted)}
+.nc-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 8px 0;font-size:0.7188rem;color:var(--muted)}
 .nc-heard i{font-style:normal;opacity:.85}
 .nc-none{color:var(--bad)}
-.nc-reply{background:transparent;border:1px solid color-mix(in srgb,var(--b) 60%,transparent);color:var(--b2);border-radius:999px;padding:2px 12px;font-size:11.5px;cursor:pointer;box-shadow:0 0 calc(8px * var(--glow)) color-mix(in srgb,var(--b) 25%,transparent)}
+.nc-reply{background:transparent;border:1px solid color-mix(in srgb,var(--b) 60%,transparent);color:var(--b2);border-radius:999px;padding:2px 12px;font-size:0.7188rem;cursor:pointer;box-shadow:0 0 calc(8px * var(--glow)) color-mix(in srgb,var(--b) 25%,transparent)}
 .nc-reply:hover{background:color-mix(in srgb,var(--b) 14%,transparent)}
 .nc-msg.fresh .nc-bubble{animation:ncin .6s ease-out,ncglow 2.4s ease-in-out 3}
 @keyframes ncin{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes ncglow{50%{box-shadow:0 0 26px var(--a),0 0 60px color-mix(in srgb,var(--a) 45%,transparent),inset 0 0 26px color-mix(in srgb,var(--b) 45%,transparent)}}
 .nc-empty{color:var(--meta);text-align:center;padding:60px 20px}
-.nc-emoji{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}.nc-emoji button{font-size:17px;line-height:1;background:var(--chip);border:1px solid color-mix(in srgb,var(--a) 35%,transparent);border-radius:8px;padding:4px 6px;cursor:pointer;color:inherit}.nc-emoji button:hover{background:color-mix(in srgb,var(--a) 16%,transparent)}
+.nc-emoji{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}.nc-emoji button{font-size:1.0625rem;line-height:1;background:var(--chip);border:1px solid color-mix(in srgb,var(--a) 35%,transparent);border-radius:8px;padding:4px 6px;cursor:pointer;color:inherit}.nc-emoji button:hover{background:color-mix(in srgb,var(--a) 16%,transparent)}
 @media (prefers-reduced-motion:reduce){.nc-rain,.nc-msg.fresh .nc-bubble{animation:none}}
 @media (max-width:700px){.nc-msg{max-width:92%}#msgFeed{height:58vh}}
-.hop{background:var(--chip);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:12px}
+.hop{background:var(--chip);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:0.75rem}
 .dash2 .nav-count[hidden]{display:none}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dash2 .flow-mobile{display:none}
@@ -181,6 +181,38 @@ body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-
 .dash2 .chart-inspect{display:grid;gap:4px;margin-top:8px;color:var(--muted)}
 .dash2 .chart-inspect input{width:100%;margin:0;min-height:44px}
 @media(max-width:900px){.dash2 .flow-desktop{display:none}.dash2 .flow-mobile{display:block}}
+/* ---- Accessibility display options (2.41): high contrast and large text; values from docs/umc/theme/tokens.json "highContrast" ---- */
+html[data-contrast="high"][data-theme="overview"],html[data-contrast="high"]:not([data-theme]){--page:#000000;--surface:#0a0a0a;--surface2:#0a0a0a;--sidebar:#000000;--card:#000000;--border:#8a8a8a;--chip:#1c1c1c;--track:#5a5a5a;--ink:#ffffff;--muted:#d4d4d4;--faint:#b3b3b3;--accent:#8ab4ff;--accent-ink:#000000;--nav-active:#8ab4ff;--nav-active-ink:#000000;--ok:#5ee08a;--ok-bg:#00260f;--warn:#ffc233;--warn-bg:#2e2200;--bad:#ff8a8a;--bad-bg:#330008;--s1:#8ab4ff;--s2:#5ce1e6;--s3:#7df9a0;--s4:#ffd166;--s5:#ff9ecb;--s6:#c4b5fd}
+html[data-contrast="high"][data-theme="analytics"]{--page:#000000;--surface:#0a0a0a;--surface2:#0a0a0a;--sidebar:#000000;--card:#000000;--border:#8a8a8a;--chip:#1c1c1c;--track:#5a5a5a;--ink:#ffffff;--muted:#d4d4d4;--faint:#b3b3b3;--accent:#a9b8ff;--accent-ink:#000000;--nav-active:#a9b8ff;--nav-active-ink:#000000;--ok:#5ee08a;--ok-bg:#00260f;--warn:#ffc233;--warn-bg:#2e2200;--bad:#ff8a8a;--bad-bg:#330008;--s1:#a9b8ff;--s2:#6fd3ff;--s3:#7df9a0;--s4:#ff9f7a;--s5:#c4b5fd;--s6:#ff9ecb;--s7:#ffd166;--s8:#5eead4}
+html[data-contrast="high"] :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+html[data-contrast="high"] .dash2 a{text-decoration:underline}
+html[data-contrast="high"] .dash2{background:var(--surface);box-shadow:none}
+html[data-contrast="high"] .dash2 .tool,html[data-contrast="high"] .dash2 .tabs button,html[data-contrast="high"] .dash2 .rng button,html[data-contrast="high"] .themesw button{border:1px solid var(--border)}
+html[data-contrast="high"] .neonchat[data-nc]{--a:var(--accent);--a2:var(--ink);--b:var(--accent);--b2:var(--ink);--fill-rx:var(--card);--fill-tx:var(--card);--tail-rx:var(--card);--tail-tx:var(--card);--txt-rx:var(--ink);--txt-tx:var(--ink);--meta:var(--ink);--muted:var(--ink);--panel:var(--card);--stage:var(--card);--rain1:transparent;--rain2:transparent;--btn:var(--accent);--btn-ink:var(--accent-ink);--glow:0}
+html[data-text="large"]{font-size:125%}
+html[data-text="large"] .dash2{grid-template-columns:232px minmax(0,1fr)}
+html[data-text="large"] .dash2 td,html[data-text="large"] .dash2 th{white-space:normal;overflow-wrap:anywhere}
+html[data-text="large"] .dash2 input,html[data-text="large"] .dash2 select,html[data-text="large"] .dash2 textarea{max-width:100%;box-sizing:border-box;font-size:1em}
+html[data-text="large"] .dash2 .tool,html[data-text="large"] .dash2 .tabs button{min-height:2.5rem}
+html[data-text="large"] .dash2 .k b{font-size:1.5rem}
+@media(max-width:700px){html[data-text="large"] .dash2{display:block}html[data-text="large"] .dash2 .digi{font-size:1.5rem}html[data-text="large"] .dash2 .kpis{grid-template-columns:1fr}html[data-text="large"] .dash2 .row>*{max-width:100%}}
+.a11ysw{display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius-pill);background:var(--chip);border:1px solid var(--border)}
+.a11ysw button{background:transparent;color:var(--muted);border:0;border-radius:var(--radius-pill);padding:4px 12px;cursor:pointer;font-size:.75rem}
+.a11ysw button:hover{color:var(--ink)}.a11ysw button[aria-pressed=true]{color:var(--nav-active-ink);background:var(--nav-active);box-shadow:inset 0 0 0 1px var(--ring)}
+.dash2 .tag.bad{background:var(--bad-bg);color:var(--bad)}
+@media(max-width:700px){.dash2 .pn>table td,.dash2 .pn>table th{white-space:normal;overflow-wrap:anywhere}}
+.dash2 td code{white-space:normal;overflow-wrap:anywhere;word-break:break-all}
+.dash2 .vfy{display:block;margin-top:4px;font-size:.75rem}
+.dash2 .cmp-sel{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.dash2 .cmp-sel label{display:grid;gap:3px;font-size:.75rem;color:var(--muted);flex:1 1 180px;min-width:0}.dash2 .cmp-sel select{min-width:0;max-width:100%;width:100%}
+.dash2 .cmp-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.dash2 .cmp-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;min-width:0}.dash2 .cmp-card h4{margin:0 0 8px;font-size:.9375rem;overflow-wrap:anywhere}
+.dash2 .cmp-card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.8125rem}.dash2 .cmp-card dt{color:var(--muted)}.dash2 .cmp-card dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.dash2 .cmp-lists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}.dash2 .cmp-lists h4{margin:0 0 6px;font-size:.8125rem}
+@media(max-width:1000px){.dash2 .cmp-lists{grid-template-columns:1fr}}
+@media(max-width:700px){.dash2 .cmp-cards{grid-template-columns:1fr}}
+.dash2 input[type=search]{background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 8px}
+.dash2 .nnbox textarea{width:100%;box-sizing:border-box;min-height:5rem;resize:vertical;font:inherit}
+.dash2 .nnnote{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body><div class="wrap"><div class="dash2">
@@ -188,7 +220,7 @@ body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-
 <marker id="dar-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--s1)"/></marker><marker id="dar-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--s3)"/></marker><marker id="dar-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--s2)"/></marker></defs></svg>
 <div class="hd"><div><h1><span>UMC Net</span> Dashboard</h1><p id="sub"></p></div><div class="sp"></div>
 <div class="rng" id="rng"><button data-r="3600" class="on">1 h</button> <button data-r="21600">6 h</button> <button data-r="86400">24 h</button> <button data-r="604800">7 d</button></div>
-<span class="pl" id="live"><i class="dot"></i> Loading</span><span class="sr-only" id="liveAnnouncement" role="status"></span><div class="themesw" role="group" aria-label="Theme"><button type="button" data-theme-set="overview" aria-pressed="true">Overview</button><button type="button" data-theme-set="analytics" aria-pressed="false">Analytics</button></div><button class="tool" id="refresh">Refresh</button></div>
+<span class="pl" id="live"><i class="dot"></i> Loading</span><span class="sr-only" id="liveAnnouncement" role="status"></span><div class="themesw" role="group" aria-label="Theme"><button type="button" data-theme-set="overview" aria-pressed="true">Overview</button><button type="button" data-theme-set="analytics" aria-pressed="false">Analytics</button></div><div class="a11ysw" role="group" aria-label="Display options"><button type="button" data-a11y="contrast" aria-pressed="false">High contrast</button><button type="button" data-a11y="text" aria-pressed="false">Large text</button></div><button class="tool" id="refresh">Refresh</button></div>
 <nav class="tabs" id="tabs" aria-label="Dashboard views"></nav><div id="enrolBar"></div><div id="body"></div></div></div>
 <script>
 const D = {uid: 0};
@@ -218,6 +250,16 @@ D.syncTheme = () => document.querySelectorAll("[data-theme-set]").forEach(b => b
 D.setTheme = (id, keep) => { if (!D.themes.some(x => x[0] === id)) return; document.documentElement.setAttribute("data-theme", id); if (!keep) { try { localStorage.setItem("umc-theme", id); } catch {} } D.syncTheme(); S.netUp = false; if (S.o) draw(); };
 D.themeSwitch = () => `<div class="themesw" role="group" aria-label="Theme">${D.themes.map(([k, l]) => `<button type="button" data-theme-set="${k}" aria-pressed="${k === D.theme()}">${l}</button>`).join("")}</div>`;
 document.addEventListener("click", e => { const b = e.target.closest("[data-theme-set]"); if (b) D.setTheme(b.dataset.themeSet); });
+// Display options (2.41): high contrast and large text, kept in this browser (localStorage "umc-a11y") and applied before the first paint by the script in the head
+D.a11yRead = () => { try { const a = JSON.parse(localStorage.getItem("umc-a11y") || "{}") || {}; return {contrast: a.contrast === true, text: a.text === true}; } catch { return {contrast: false, text: false}; } };
+D.a11yApply = a => { const r = document.documentElement; if (a.contrast) r.setAttribute("data-contrast", "high"); else r.removeAttribute("data-contrast"); if (a.text) r.setAttribute("data-text", "large"); else r.removeAttribute("data-text"); };
+D.a11yOn = k => document.documentElement.getAttribute(k === "contrast" ? "data-contrast" : "data-text") === (k === "contrast" ? "high" : "large");
+D.syncA11y = () => document.querySelectorAll("[data-a11y]").forEach(b => b.setAttribute("aria-pressed", String(D.a11yOn(b.dataset.a11y))));
+D.setA11y = (k, on, keep) => { const a = {contrast: D.a11yOn("contrast"), text: D.a11yOn("text")}; a[k] = !!on; D.a11yApply(a); if (!keep) { try { localStorage.setItem("umc-a11y", JSON.stringify(a)); } catch {} } D.syncA11y(); S.netUp = false; if (S.o) draw(); };
+D.a11ySwitch = () => `<div class="a11ysw" role="group" aria-label="Display options"><button type="button" data-a11y="contrast" aria-pressed="${D.a11yOn("contrast")}">High contrast</button><button type="button" data-a11y="text" aria-pressed="${D.a11yOn("text")}">Large text</button></div>`;
+document.addEventListener("click", e => { const b = e.target.closest("[data-a11y]"); if (b) D.setA11y(b.dataset.a11y, !D.a11yOn(b.dataset.a11y)); });
+addEventListener("storage", e => { if (e.key === "umc-a11y") { D.a11yApply(D.a11yRead()); D.syncA11y(); S.netUp = false; if (S.o) draw(); } });
+D.syncA11y();
 addEventListener("storage", e => { if (e.key === "umc-theme" && e.newValue && e.newValue !== D.theme()) D.setTheme(e.newValue, true); });
 D.area = (series, o = {}) => {
   const W = o.w || 640, H = o.h || 230, L = 38, R = 12, T = 12, B = 26, id = "dg" + (++D.uid), pts = series.flatMap(s => s.data);
@@ -468,7 +510,7 @@ function vOverview(o) {
     kpi("⇄", "Clients connected", cl, `of ${num(o, "$SYS/broker/clients/total")} known · most ${num(o, "$SYS/broker/clients/maximum")}`),
     kpi("⇩", "Packets heard / min", o.rates.packets.toFixed(1), `${o.rates.unique.toFixed(1)} distinct / min`),
     kpi("✉", "Broker messages / min", o.rates.messages.toFixed(0), `${num(o, "$SYS/broker/subscriptions/count")} subscriptions`),
-    kpi("⏱", "Broker uptime", `<span class="digi" style="font-size:20px">${up ? dur(up) : "—"}</span>`, "since last restart"),
+    kpi("⏱", "Broker uptime", `<span class="digi" style="font-size:1.25rem">${up ? dur(up) : "—"}</span>`, "since last restart"),
     kpi("🔒", "Certificate", cert.days != null ? Math.round(cert.days) + " days" : "?", cert.issuer || cert.error || "", cert.days != null && cert.days < 14 ? "down" : "")].join("");
   const dials = [D.gauge(sys.cpu, 0, 100, "CPU", sys.cpu == null ? "—" : Math.round(sys.cpu) + "%", "server", level(sys.cpu, 50, 80)),
     D.gauge(100 * (1 - sys.mem_avail / sys.mem_total), 0, 100, "Memory used", Math.round(100 * (1 - sys.mem_avail / sys.mem_total)) + "%", bytes(sys.mem_total - sys.mem_avail), level(100 * (1 - sys.mem_avail / sys.mem_total), 70, 85)),
@@ -493,10 +535,46 @@ function vOverview(o) {
 }
 const rangeLabel = () => ({3600: "last hour", 21600: "last 6 hours", 86400: "last 24 hours", 604800: "last 7 days"}[S.range]);
 
+// Compare two repeaters (2.41): how each hears (SNR and RSSI spread, noise floor, packets, nodes) and which nodes only one of them hears
+function cmpPick(o) {
+  const ids = o.devices.map(d => d.id);
+  if (!ids.includes(S.cmpA)) S.cmpA = ids[0] || ""; if (!ids.includes(S.cmpB) || S.cmpB === S.cmpA) S.cmpB = ids.find(i => i !== S.cmpA) || "";
+}
+function cmpPanel(o) {
+  cmpPick(o); setTimeout(cmpLoad, 0);
+  const sel = (id, label, cur) => `<label>${label}<select id="${id}" data-cmp="${id}" data-keep="1">${o.devices.map(d => `<option value="${esc(d.id)}" ${d.id === cur ? "selected" : ""}>${esc(d.name || d.id.slice(0, 8))}</option>`).join("")}</select></label>`;
+  return panel("Compare two repeaters", "side by side, last 24 hours", o.devices.length < 2 ? `<div class="empty">Needs two repeaters on the network.</div>` : `<div class="cmp-sel">${sel("cmpA", "Repeater A", S.cmpA)}${sel("cmpB", "Repeater B", S.cmpB)}</div><div id="cmpBox" aria-live="polite">${S.cmpHtml || '<span class="tr">loading…</span>'}</div>`, "", "s12");
+}
+function cmpHtml(d) {
+  const f = (v, u) => v == null ? "—" : v + (u || ""), spread = (x, u) => x ? `${f(x.median, u)} <span class="tr">(${f(x.p10)} to ${f(x.p90)}; ${x.n} packets)</span>` : "—";
+  const card = (tag, r) => `<div class="cmp-card"><h4>${tag}: ${esc(r.name)}</h4><dl><dt>Median SNR</dt><dd>${r.snr ? f(r.snr.median, " dB") : "—"}</dd><dt>SNR, 10th to 90th</dt><dd>${r.snr ? f(r.snr.p10) + " to " + f(r.snr.p90) + " dB" : "—"}</dd><dt>RSSI, median</dt><dd>${spread(r.rssi, " dBm")}</dd><dt>Noise floor</dt><dd>${r.noise_floor == null ? "not known" : r.noise_floor + " dBm"}</dd><dt>Packets, 24 h</dt><dd>${r.packets}</dd><dt>Nodes heard</dt><dd>${r.nodes}</dd><dt>Last heard</dt><dd>${r.last ? ago(r.last) : "never"}</dd></dl></div>`;
+  const list = (title, rows, total) => `<div><h4>${esc(title)} <span class="tr">(${total})</span></h4>` + table(["Node", "SNR A", "SNR B"], rows.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.snr_a == null ? "—" : x.snr_a + " dB"}</td><td>${x.snr_b == null ? "—" : x.snr_b + " dB"}</td></tr>`), "None.") + (total > rows.length ? `<div class="tr">first ${rows.length} shown</div>` : "") + `</div>`;
+  const none = !d.a.packets && !d.b.packets && !d.a.snr && !d.b.snr && !d.both.length && !d.only_a.length && !d.only_b.length;
+  if (none) return `<div class="cmp-cards">${card("A", d.a)}${card("B", d.b)}</div><div class="empty">Neither repeater has heard anything in the last 24 hours that can be compared yet.</div>`;
+  return `<div class="cmp-cards">${card("A", d.a)}${card("B", d.b)}</div><div class="cmp-lists">${list("Heard only by A (" + d.a.name + ")", d.only_a, d.counts.only_a)}${list("Heard only by B (" + d.b.name + ")", d.only_b, d.counts.only_b)}${list("Heard by both", d.both, d.counts.both)}</div><p class="tr" style="margin-top:8px">${esc(d.note)}</p>`;
+}
+async function cmpLoad() {
+  const box = document.getElementById("cmpBox"); if (!box) return;
+  if (!S.cmpA || !S.cmpB || S.cmpA === S.cmpB) { S.cmpHtml = ""; box.innerHTML = '<div class="empty">Choose two different repeaters.</div>'; return; }
+  const tag = S.cmpA + "|" + S.cmpB; S.T = S.T || {};
+  if (S.cmpHtml && S.cmpTag === tag && Date.now() - (S.T.cmp || 0) < SLOW_MS) { box.innerHTML = S.cmpHtml; return; }
+  if (S.cmpTag !== tag) S.cmpHtml = "";
+  if (slowBusy("cmp", tag)) return;
+  let ok = false;
+  try {
+    const d = await jget(`/api/compare?a=${encodeURIComponent(S.cmpA)}&b=${encodeURIComponent(S.cmpB)}`);
+    if (S.cmpA + "|" + S.cmpB !== tag) return;
+    S.cmpHtml = cmpHtml(d); S.cmpTag = tag; ok = true;
+    const b2 = document.getElementById("cmpBox"); if (b2) b2.innerHTML = S.cmpHtml;
+  } catch (e) { if (S.cmpA + "|" + S.cmpB === tag) { S.cmpHtml = '<div class="empty">Could not load the comparison: ' + esc(e.message || "") + '</div>'; S.cmpTag = tag; const b2 = document.getElementById("cmpBox"); if (b2) b2.innerHTML = S.cmpHtml; } }
+  finally { if (S.B.cmp === tag) slowDone("cmp", ok); }
+}
+document.addEventListener("change", e => { const el = e.target.closest("[data-cmp]"); if (!el) return; S[el.dataset.cmp === "cmpA" ? "cmpA" : "cmpB"] = el.value; S.cmpHtml = ""; S.cmpTag = ""; const box = document.getElementById("cmpBox"); if (box) box.innerHTML = '<span class="tr">loading…</span>'; cmpLoad(); });
+
 function vRepeaters(o) {
   const cards = o.devices.map((d, i) => {
     const st = d.stats || {}, on = d.age < 900, ty = Object.entries(d.types).sort((a, b) => b[1] - a[1]), tot = ty.reduce((s, x) => s + x[1], 0), colors = {ADVERT: D.sc(0), CHAN: D.sc(1), RESP: D.sc(5), REQ: D.sc(5), MSG: D.sc(4), ACK: D.sc(2), PATH: D.sc(3), TRACE: D.sc(6)};
-    const rows = [["Device id", `<code style="font-size:11px;word-break:break-all">${d.id}</code>`], ["Area", d.area], ["Model / firmware", `${esc(d.model || "—")} · ${esc(d.fw || "—")}`], ["Radio", esc(d.radio || "—")], ["Repeating", esc(d.repeat || "—")],
+    const rows = [["Device id", `<code style="font-size:0.6875rem;word-break:break-all">${d.id}</code>`], ["Area", d.area], ["Model / firmware", `${esc(d.model || "—")} · ${esc(d.fw || "—")}`], ["Radio", esc(d.radio || "—")], ["Repeating", esc(d.repeat || "—")],
       ["Reports", esc(d.status)], ["Last data", ago(d.last)], ["Last status", d.last_status ? ago(d.last_status) : "never"], ["Uptime", st.uptime_secs != null ? dur(st.uptime_secs) : "—"], ["Battery", st.battery_mv ? (st.battery_mv / 1000).toFixed(2) + " V" : "—"],
       ["Noise floor", st.noise_floor != null ? st.noise_floor + " dBm" : "—"], ["Airtime (tx / rx)", st.tx_air_secs != null ? `${dur(st.tx_air_secs)} / ${dur(st.rx_air_secs)}` : "—"], ["Packets (device count)", st.packets_received != null ? `${st.packets_received} in · ${st.packets_sent} out` : "—"],
       ["Receive errors", st.recv_errors ?? "—"], ["Last RSSI / SNR", d.rssi != null ? `${d.rssi} dBm / ${d.snr ?? "—"} dB` : "—"], ["Seen here", `${d.n_rx} received · ${d.n_tx} sent · ${d.topics.raw || 0} raw · ${d.topics.packets || 0} decoded · ${d.topics.status || 0} status`],
@@ -508,7 +586,7 @@ function vRepeaters(o) {
   const ids = o.overlap.ids;
   const mat = ids.length > 1 ? table([""].concat(o.overlap.names.map(n => esc(n.slice(0, 14)))), o.overlap.m.map((row, i) => `<tr><td><b>${esc(o.overlap.names[i])}</b></td>${row.map(v => v == null ? `<td class="tr">·</td>` : `<td style="background:color-mix(in srgb,var(--s1) ${Math.round(Math.min(.55, v / Math.max(1, ...o.overlap.m.flat().filter(x => x)) * .55) * 100)}%,transparent)">${v}</td>`).join("")}</tr>`)) : `<p class="tr">Needs two repeaters sending packets.</p>`;
   const hb = Object.entries(o.heard_by), hbt = hb.reduce((s, x) => s + x[1], 0);
-  return `<div class="panels">${cards || panel("Repeaters", "", `<div class="empty">No repeater has sent anything since the dashboard started.</div>`, "repeaters")}${panel("Firmware updates", "install the latest version on a repeater from here", o.devices.length ? `<table><thead><tr><th>Repeater</th><th>Running</th><th>Update</th><th></th></tr></thead><tbody>${o.devices.map(d => { const b = (d.settings && d.settings.build) || ""; const v = (b.match(/0\.1\.\d+/) || [d.fw || "?"])[0]; const nm = esc(d.name || d.id.slice(0, 8)); return `<tr><td><b>${nm}</b></td><td>${esc(v)}</td><td class="tr" data-fwstate="${esc(d.id)}">not checked</td><td style="white-space:nowrap"><button class="tool" data-fwcheck="${esc(d.id)}">Check</button> <button class="tool danger" data-fwup="${esc(d.id)}" data-name="${nm}">Update firmware</button></td></tr>`; }).join("")}</tbody></table><p class="tr" style="margin-top:8px">The repeater restarts, keeps its settings and joins again within a few minutes. The T-Deck and the Heltec are not on the broker, so update those over USB.</p>` : `<div class="empty">No repeater has reported yet.</div>`, "fwupdates", "s12")}${mapPanel(o)}<div class="pn s12 row"><span class="tr">Save the repeater list:</span> <a href="/api/export/devices.csv">Repeaters (CSV)</a></div>
+  return `<div class="panels">${cmpPanel(o)}${cards || panel("Repeaters", "", `<div class="empty">No repeater has sent anything since the dashboard started.</div>`, "repeaters")}${panel("Firmware updates", "install the latest version on a repeater from here", o.devices.length ? `<table><thead><tr><th>Repeater</th><th>Running</th><th>Update</th><th></th></tr></thead><tbody>${o.devices.map(d => { const b = (d.settings && d.settings.build) || ""; const v = (b.match(/0\.1\.\d+/) || [d.fw || "?"])[0]; const nm = esc(d.name || d.id.slice(0, 8)); return `<tr><td><b>${nm}</b></td><td>${esc(v)}</td><td class="tr" data-fwstate="${esc(d.id)}">not checked</td><td style="white-space:nowrap"><button class="tool" data-fwcheck="${esc(d.id)}">Check</button> <button class="tool danger" data-fwup="${esc(d.id)}" data-name="${nm}">Update firmware</button></td></tr>`; }).join("")}</tbody></table><p class="tr" style="margin-top:8px">The repeater restarts, keeps its settings and joins again within a few minutes. The T-Deck and the Heltec are not on the broker, so update those over USB.</p>` : `<div class="empty">No repeater has reported yet.</div>`, "fwupdates", "s12")}${mapPanel(o)}<div class="pn s12 row"><span class="tr">Save the repeater list:</span> <a href="/api/export/devices.csv">Repeaters (CSV)</a></div>
     ${panel("Who hears the same packets", "packets both repeaters heard, last 15 minutes", mat, "overlap", "s7")}
     ${panel("Heard by how many", hbt + " distinct packets, last 15 minutes", hbt ? D.donut(hb.map(([k, v], i) => ({label: k + (k === "1" ? " repeater" : " repeaters"), value: v, color: [D.sc(0), D.sc(1), D.sc(2), D.sc(4), D.sc(3)][i % 5]})), String(hbt), "packets") : `<div class="empty">Nothing yet.</div>`, "heard", "s5")}</div>`;
 }
@@ -588,7 +666,7 @@ function vSensors(o) {
   const by = {}; rows.forEach(r => (by[r.id] = by[r.id] || {name: r.name, list: []}).list.push(r));
   const fmt = r => (Math.abs(r.v) >= 100 ? r.v.toFixed(0) : r.v.toFixed(r.type === 116 || r.type === 117 ? 2 : 1)) + (r.unit ? " " + r.unit : "");
   const tile = r => { const stale = r.age > 1800; const id = `sp_${r.id.slice(0, 8)}_${r.ch}_${r.type}`;
-    return `<div class="tile" style="min-width:150px"><div class="tr">${esc(r.sensor)}${r.ch > 1 ? " #" + r.ch : ""}</div><div style="font-size:24px;font-weight:600">${esc(fmt(r))}</div><div class="tr">${stale ? "quiet · " + Math.round(r.age / 60) + " min" : "24 h: " + esc(fmt({...r, v: r.min})) + " – " + esc(fmt({...r, v: r.max}))}</div><svg id="${id}" data-i="${esc(r.id)}" data-c="${r.ch}" data-t="${r.type}" width="150" height="34"></svg></div>`; };
+    return `<div class="tile" style="min-width:150px"><div class="tr">${esc(r.sensor)}${r.ch > 1 ? " #" + r.ch : ""}</div><div style="font-size:1.5rem;font-weight:600">${esc(fmt(r))}</div><div class="tr">${stale ? "quiet · " + Math.round(r.age / 60) + " min" : "24 h: " + esc(fmt({...r, v: r.min})) + " – " + esc(fmt({...r, v: r.max}))}</div><svg id="${id}" data-i="${esc(r.id)}" data-c="${r.ch}" data-t="${r.type}" width="150" height="34"></svg></div>`; };
   const html = Object.values(by).map(g => panel(g.name, g.list.length + " sensor" + (g.list.length > 1 ? "s" : ""), `<div style="display:flex;flex-wrap:wrap;gap:10px">${g.list.map(tile).join("")}</div>`)).join("");
   setTimeout(sensLines, 0);
   return `<div class="panels">${battPanel()}${presPanel()}${html}</div>`;
@@ -830,7 +908,7 @@ function vSystem(o) {
 }
 
 function vLog(o) {
-  const f = S.logq.toLowerCase(), rows = o.log.filter(l => !f || l.line.toLowerCase().includes(f)).map(l => `<tr><td style="white-space:nowrap">${clock(l.t).split(", ").pop()}</td><td style="white-space:normal;font-family:ui-monospace,Consolas,monospace;font-size:12px">${esc(l.line)}</td></tr>`);
+  const f = S.logq.toLowerCase(), rows = o.log.filter(l => !f || l.line.toLowerCase().includes(f)).map(l => `<tr><td style="white-space:nowrap">${clock(l.t).split(", ").pop()}</td><td style="white-space:normal;font-family:ui-monospace,Consolas,monospace;font-size:0.75rem">${esc(l.line)}</td></tr>`);
   return `<div class="panels">${panel("Downloads", "save a copy of this log", `${isAdm(o) ? `<div class="row"><a href="/api/export/events.csv">Events (CSV)</a><a href="/api/export/audit.csv">Audit log (CSV)</a></div>` : `<div class="tr">Only the administrator can download logs.</div>`}`, "", "s12")}${panel("Broker log", "newest first", `<div class="row" style="margin-bottom:8px"><input id="lq" placeholder="Filter…" value="${esc(S.logq)}" style="background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 10px;width:260px"></div>` + table(["Time", "Line"], rows), "log")}</div>`;
 }
 
@@ -853,6 +931,36 @@ const FIELDS = [
 ];
 const QUICK = [["Send advert", "advert", ""], ["Zero-hop advert", "advert.zerohop", ""], ["Discover neighbours", "discover.neighbors", ""], ["Version", "ver", ""], ["Stats", "stats-core", ""], ["Radio stats", "stats-radio", ""], ["Packet stats", "stats-packets", ""], ["Neighbours", "neighbors", ""], ["Clear stats", "clear stats", "risky"], ["Restart", "reboot", "danger"]];
 
+// Verified settings changes (2.41): only changed fields are sent (the server compares with the values last read), then each is read back
+function vfyBadge(dev, k) {
+  const r = ((S.verify || {})[dev] || {})[k]; if (!r) return "";
+  if (r.state === "verified") return `<span class="vfy" role="status"><span class="tag">Verified</span> the repeater reports this value</span>`;
+  if (r.state === "differs") return `<span class="vfy" role="status"><span class="tag tx">Differs</span> the repeater reports <code>${esc(r.actual)}</code></span>`;
+  if (r.state === "noreply") return `<span class="vfy" role="status"><span class="tag bad">No reply</span> within the timeout, so not confirmed</span>`;
+  if (r.state === "failed") return `<span class="vfy" role="status"><span class="tag bad">Not applied</span> ${esc(r.error || "")}</span>`;
+  return "";
+}
+async function applySettings(wanted) {
+  const dev = S.sel, say = t => { S.msg = t; const el = $("#ctlMsg"); if (el) el.textContent = t; };
+  say("Checking what changed…");
+  const dry = await post("/api/control/apply", {device: dev, changes: wanted, dry: true});
+  if (!dry.ok) { say(dry.error || "Failed"); return dry; }
+  const keys = Object.keys(dry.changes || {}), cur = S.vals[dev] || {};
+  if (!keys.length) { say("Nothing to send: every value already matches what was last read"); return dry; }
+  if (!confirm(`Change ${keys.length} setting${keys.length === 1 ? "" : "s"} on this repeater?\n\n` + keys.map(k => `${k}: ${rep(cur[k]) || "(not read)"} -> ${dry.changes[k]}`).join("\n"))) { say("Cancelled"); return dry; }
+  say(`Sending ${keys.length}, then reading each back…`);
+  const r = await post("/api/control/apply", {device: dev, changes: dry.changes, confirm: true});
+  const vf = S.verify = S.verify || {}; vf[dev] = vf[dev] || {};
+  (r.results || []).forEach(x => {
+    vf[dev][x.key] = x;
+    if (x.actual != null && (x.state === "verified" || x.state === "differs")) (S.vals[dev] = S.vals[dev] || {})[x.key] = x.actual;
+    S.log.unshift({t: Date.now() / 1000, dev, cmd: `set ${x.key} ${x.sent}`, ok: x.state === "verified", reply: x.state === "verified" ? "verified" : x.state === "differs" ? "differs: " + x.actual : x.state === "noreply" ? "no reply within the timeout" : x.error});
+  });
+  S.log = S.log.slice(0, 60);
+  const n = (r.results || []).length, good = (r.results || []).filter(x => x.state === "verified").length;
+  say(r.error && !n ? r.error : `${good} of ${n} verified` + (good < n ? ": see the fields marked below" : ""));
+  await loadAudit(); draw(); return r;
+}
 function devSel(o) {
   if (!S.sel && o.devices.length) S.sel = o.devices[0].id;
   return o.devices.map(d => `<button data-sel="${d.id}" class="${S.sel === d.id ? "on" : ""}">${dot(d.age < 900 ? "ok" : "warn")} ${esc((d.label && d.label.label) || d.name || d.id.slice(0, 8))}${d.has_key ? "" : " 🔑?"}</button>`).join(" ");
@@ -871,7 +979,7 @@ function vControl(o) {
     const raw = rep(vals[k]), v = (type === "onoff" || type.startsWith("select:")) ? raw.split(/[\s,]+/)[0].toLowerCase() : raw, id = "cf_" + k.replace(/\W/g, "_");
     const unsupported = raw.startsWith("??");           // the repeater does not have this command (it depends on the board)
     const input = unsupported ? `<span class="tr">not available on this repeater</span>` : type === "onoff" ? `<select id="${id}" data-keep="1">${["", "on", "off"].map(x => `<option ${x === v ? "selected" : ""}>${x}</option>`).join("")}</select>` : type.startsWith("select:") ? `<select id="${id}">${[""].concat(type.slice(7).split(",")).map(x => `<option ${x === v ? "selected" : ""}>${x}</option>`).join("")}</select>` : `<input id="${id}" type="${type === "number" ? "text" : "text"}" value="${esc(v)}" placeholder="${esc(ph || "")}" style="width:100%">`;
-    return `<tr><td style="width:36%"><b>${esc(label)}</b><div class="tr" style="font-size:11px">${esc(k)}</div></td><td>${input}</td><td style="width:90px">${unsupported ? "" : `<button class="tool" data-apply="${k}" data-fid="${id}">Apply</button>`}</td></tr>`;
+    return `<tr><td style="width:36%"><b>${esc(label)}</b><div class="tr" style="font-size:0.6875rem">${esc(k)}</div></td><td>${input}${vfyBadge(d.id, k)}</td><td style="width:90px">${unsupported ? "" : `<button class="tool" data-apply="${k}" data-fid="${id}">Apply</button>`}</td></tr>`;
   };
   const quick = QUICK.map(([l, c, r]) => `<button class="tool ${r === "danger" ? "danger" : ""}" data-cmd="${esc(c)}" data-risky="${r}">${esc(l)}</button>`).join(" ");
   const log = S.log.filter(l => l.dev === d.id).slice(0, 12).map(l => `<tr><td class="tr" style="white-space:nowrap">${clock(l.t).split(", ").pop()}</td><td>${dot(l.ok ? "ok" : "bad")} <code>${esc(l.cmd)}</code></td><td style="white-space:normal">${esc(l.reply)}</td></tr>`);
@@ -879,9 +987,9 @@ function vControl(o) {
   return `<div class="panels">
     ${panel("Repeaters", "choose one", `<div class="tabs" style="margin:0">${devSel(o)}</div>`, "control")}
     ${panel((lab.label || d.name || d.id.slice(0, 12)) + " ", `${online ? "online" : "silent"} · ${d.model || ""} ${d.fw || ""}`, `${state ? `<div class="warnb" style="margin-bottom:10px">${esc(state)}</div>` : ""}
-      <div class="row" style="margin-bottom:8px"><button class="tool" data-act="setup">Control setup</button><button class="tool" data-act="read">Refresh settings</button><button class="tool" data-act="renew">Renew control key</button><span class="tr" id="ctlMsg">${esc(S.msg || loadState)}</span></div>
-      <div class="tr" style="font-size:12px;word-break:break-all">Device id <code>${d.id}</code></div>
-      ${S.setup ? `<div style="margin-top:10px"><div class="tr">Paste this into the repeater's Console page (or send it over USB):</div><textarea id="setupText" readonly rows="${Math.min(14, S.setup.split("\n").length + 1)}" style="width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace;font-size:12px" data-keep="0">${esc(S.setup)}</textarea><div class="row"><button class="tool" data-act="copy">Copy</button><span class="tr">The control key is secret. Anyone with it can run commands on this repeater.</span></div></div>` : ""}`, "setup", "s12")}
+      <div class="row" style="margin-bottom:8px"><button class="tool" data-act="setup">Control setup</button><button class="tool" data-act="read">Refresh settings</button><button class="tool pri" data-act="applyall" title="Sends only the fields you changed, then reads each one back to check it">Apply changes</button><button class="tool" data-act="renew">Renew control key</button><span class="tr" id="ctlMsg">${esc(S.msg || loadState)}</span></div>
+      <div class="tr" style="font-size:0.75rem;word-break:break-all">Device id <code>${d.id}</code></div>
+      ${S.setup ? `<div style="margin-top:10px"><div class="tr">Paste this into the repeater's Console page (or send it over USB):</div><textarea id="setupText" readonly rows="${Math.min(14, S.setup.split("\n").length + 1)}" style="width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace;font-size:0.75rem" data-keep="0">${esc(S.setup)}</textarea><div class="row"><button class="tool" data-act="copy">Copy</button><span class="tr">The control key is secret. Anyone with it can run commands on this repeater.</span></div></div>` : ""}`, "setup", "s12")}
     ${panel("Quick actions", "", `<div class="qa">${quick}</div>`, "control", "s12")}
     ${panel("Neighbours", "repeaters this one hears directly, with names", `<div id="ctlNeigh">${(S.neighHtml || {})[S.sel] || '<div class="tr">Reading…</div>'}</div><div class="row" style="margin-top:8px"><button class="tool" data-act="neighrefresh">Refresh</button> <button class="tool" data-cmd="discover.neighbors" data-risky="">Discover neighbours</button></div>`, "neigh", "s12")}
     ${panel("Firmware", "check, install or roll back without visiting the repeater", `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"><div><span class="tr">Build</span><b style="display:block;white-space:normal">${esc(rep(vals.build) || pend)}</b></div><div><span class="tr">Update</span><b style="display:block;white-space:normal">${esc(rep(vals["update.status"]) || pend)}</b></div><div><span class="tr">OTA slots</span><b style="display:block;white-space:normal">${esc(rep(vals["ota.state"]) || pend)}</b></div><div><span class="tr">Automatic updates</span><b style="display:block;white-space:normal">${esc(rep(vals["update.auto"]) || pend)}</b></div></div><div class="qa" style="margin-top:10px"><button class="tool" data-cmd="update check" data-risky="risky">Check for update</button><button class="tool" data-act="fwrefresh">Refresh update status</button><button class="tool danger" data-cmd="update install" data-risky="install">Install latest firmware</button><button class="tool danger" data-cmd="ota rollback" data-risky="rollback">Roll back firmware</button></div><p class="tr" style="margin:8px 0 0">Install keeps identity and settings. The repeater restarts, validates the new slot for 60 seconds and automatically rolls back if it cannot start healthily.</p>`, "firmware", "s12")}
@@ -895,8 +1003,8 @@ function vControl(o) {
 function enrolPanel(o) {
   const e = o.enrol || {pending: [], declined: [], approved: [], enabled: true};
   const msg = S.enrolMsg ? `<div class="warnb" style="background:var(--ok-bg);border-color:var(--ok);color:var(--ink)">${esc(S.enrolMsg)}</div>` : "";
-  const rows = e.pending.map(p => `<tr><td><input id="en-${p.id.slice(0, 12)}" value="${esc(p.name || "")}" maxlength="24" style="width:150px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:5px 8px" title="The account will be named from this"></td><td>${esc(p.board || "")} <span class="tr">${esc(p.fw || "")}</span></td><td><code style="font-size:11px">${p.id.slice(0, 16)}…</code>${p.existing ? ` <span class="tag tx" title="It already has this account; approving gives it a new password">has ${esc(p.existing)}</span>` : ""}</td><td>${esc(p.ip || "")}</td><td>${ago(p.first)}</td><td style="white-space:nowrap"><button class="tool" data-enrol="approve" data-id="${esc(p.id)}" style="border-color:var(--ok);color:var(--ok)">Approve as repeater</button> <button class="tool" data-enrol="approve" data-role="client" data-id="${esc(p.id)}" style="border-color:var(--ok);color:var(--ok)" title="A phone app or other internet client: it can listen and send under its own id, with no remote control">Approve as client</button> <button class="tool" data-enrol="decline" data-id="${esc(p.id)}">Decline</button></td></tr>`);
-  const declined = e.declined.length ? `<details style="margin-top:8px"><summary class="tr" style="cursor:pointer">${e.declined.length} declined: they are ignored until you press Forget</summary>${table(["Name", "Device", "Declined", ""], e.declined.slice(0, 20).map(d => `<tr><td>${esc(d.name || "")}</td><td><code style="font-size:11px">${d.id.slice(0, 16)}…</code></td><td>${ago(d.at)}</td><td><button class="tool" data-enrol="forget" data-id="${d.id}">Forget</button></td></tr>`), "")}</details>` : "";
+  const rows = e.pending.map(p => `<tr><td><input id="en-${p.id.slice(0, 12)}" value="${esc(p.name || "")}" maxlength="24" style="width:150px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:5px 8px" title="The account will be named from this"></td><td>${esc(p.board || "")} <span class="tr">${esc(p.fw || "")}</span></td><td><code style="font-size:0.6875rem">${p.id.slice(0, 16)}…</code>${p.existing ? ` <span class="tag tx" title="It already has this account; approving gives it a new password">has ${esc(p.existing)}</span>` : ""}</td><td>${esc(p.ip || "")}</td><td>${ago(p.first)}</td><td style="white-space:nowrap"><button class="tool" data-enrol="approve" data-id="${esc(p.id)}" style="border-color:var(--ok);color:var(--ok)">Approve as repeater</button> <button class="tool" data-enrol="approve" data-role="client" data-id="${esc(p.id)}" style="border-color:var(--ok);color:var(--ok)" title="A phone app or other internet client: it can listen and send under its own id, with no remote control">Approve as client</button> <button class="tool" data-enrol="decline" data-id="${esc(p.id)}">Decline</button></td></tr>`);
+  const declined = e.declined.length ? `<details style="margin-top:8px"><summary class="tr" style="cursor:pointer">${e.declined.length} declined: they are ignored until you press Forget</summary>${table(["Name", "Device", "Declined", ""], e.declined.slice(0, 20).map(d => `<tr><td>${esc(d.name || "")}</td><td><code style="font-size:0.6875rem">${d.id.slice(0, 16)}…</code></td><td>${ago(d.at)}</td><td><button class="tool" data-enrol="forget" data-id="${d.id}">Forget</button></td></tr>`), "")}</details>` : "";
   const done = e.approved.length ? `<div class="tr" style="margin-top:8px">Approved recently: ${e.approved.slice(-5).map(a => `<b>${esc(a.account)}</b> ${a.delivered ? "(connected)" : "(waiting for it to connect)"}`).join(", ")}</div>` : "";
   const body = (rows.length ? table(["Name", "Board", "Device id", "From", "First asked", ""], rows, "") + `<p class="tr" style="margin-top:6px">Approving makes the account, switches remote control and the bridge on, and sends it to the repeater encrypted so only that repeater can read it. Nothing is typed on the repeater.</p>` : `<div class="empty">No repeater is asking to join. Switch <b>UMC Net</b> on in a repeater's MQTT page, or with <code>set mqtt.umcnet on</code>, and it will appear here within a minute.</div>`) + declined + done + (e.enabled ? "" : `<div class="warnb" style="margin-top:8px">Requests are switched off in Settings, so new ones are ignored.</div>`);
   return msg + panel("Repeaters asking to join", e.pending.length ? e.pending.length + " waiting" : "none waiting", body, "enrol");
@@ -904,9 +1012,9 @@ function enrolPanel(o) {
 function vAccounts(o) {
   const pend = o.pending || [], acc = Object.fromEntries(o.accounts.map(a => [a.name, a]));
   const pendHtml = enrolPanel(o) + (pend.length ? panel("Waiting for approval", pend.length + " repeater" + (pend.length > 1 ? "s" : ""), table(["Account", "Device (first characters)", "From", "Since", ""], pend.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.prefix ? `<code>${esc(p.prefix)}…</code>` : `<span class="tr">not connected yet</span>`}</td><td>${esc(p.ip || "")}</td><td>${p.since ? ago(p.since) : ""}</td><td><button class="tool" data-acc="approve" data-name="${esc(p.name)}" data-prefix="${esc(p.prefix)}">Approve</button> <button class="tool" data-acc="block" data-name="${esc(p.name)}">Block</button></td></tr>`)), "approve") : "");
-  const rows = o.accounts.map(a => `<tr><td>${dot(a.online ? "ok" : a.state === "blocked" ? "bad" : "idle")}</td><td><b>${esc(a.name)}</b></td><td><span class="tag">${esc(a.role)}</span> ${a.state && a.state !== "approved" ? `<span class="tag tx">${esc(a.state)}</span>` : ""}</td><td>${a.device ? `<code style="font-size:11px" title="${esc(a.device)}">${a.device.slice(0, 16)}…</code> ${esc(a.device_name || "")}` : a.role === "repeater" ? `<span class="tr" style="color:var(--warn)">not bound</span>` : "—"}</td><td>${a.online ? "online · " + esc(a.ip) : "offline"}</td><td>${a.last ? ago(a.last) : "—"}</td>
+  const rows = o.accounts.map(a => `<tr><td>${dot(a.online ? "ok" : a.state === "blocked" ? "bad" : "idle")}</td><td><b>${esc(a.name)}</b></td><td><span class="tag">${esc(a.role)}</span> ${a.state && a.state !== "approved" ? `<span class="tag tx">${esc(a.state)}</span>` : ""}</td><td>${a.device ? `<code style="font-size:0.6875rem" title="${esc(a.device)}">${a.device.slice(0, 16)}…</code> ${esc(a.device_name || "")}` : a.role === "repeater" ? `<span class="tr" style="color:var(--warn)">not bound</span>` : "—"}</td><td>${a.online ? "online · " + esc(a.ip) : "offline"}</td><td>${a.last ? ago(a.last) : "—"}</td>
     <td style="white-space:nowrap">${a.role === "repeater" ? `<button class="tool" data-acc="approve" data-name="${esc(a.name)}" data-prefix="">${a.device ? "Re-bind" : "Approve"}</button> ${a.state === "blocked" ? "" : `<button class="tool" data-acc="join" data-name="${esc(a.name)}">Join code</button> `}` : ""}${["admin", "dash", "controller"].includes(a.name) ? "" : `${a.state === "blocked" ? `<button class="tool" data-acc="unblock" data-name="${esc(a.name)}">Unblock</button>` : `<button class="tool" data-acc="block" data-name="${esc(a.name)}">Block</button>`} <button class="tool" data-acc="passwd" data-name="${esc(a.name)}">New password</button> <button class="tool danger" data-acc="remove" data-name="${esc(a.name)}">Remove</button>`}</td></tr>`);
-  const created = S.created ? `<div class="warnb" style="margin-top:10px;background:var(--ok-bg);border-color:var(--ok);color:var(--ink)"><b>${esc(S.created.title)}</b><br>Account <code>${esc(S.created.name)}</code>${S.created.setup ? `<div class="tr" style="margin:6px 0">Client id <code style="font-size:11px">${esc(S.created.clientId)}</code>. In the phone app, paste this <b>setup code</b>:</div><textarea id="csetupText" readonly rows="3" style="width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace;font-size:12px" data-keep="0">${esc(S.created.setup)}</textarea><div class="row"><button class="tool" data-act="copysetup">Copy setup code</button><span class="tr">Shown once: it contains the password. Keep it private.</span></div>` : ""}${S.created.join ? `<div class="tr" style="margin:6px 0">On the repeater's Console page (or over USB), paste this <b>one line</b> and press Enter. It sets the broker, the account, the area${S.created.key ? ", remote control" : ""} and the bridge, and connects:</div><textarea id="joinText" readonly rows="3" style="width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace;font-size:12px" data-keep="0">set mqtt.join ${esc(S.created.join)}</textarea><div class="row"><button class="tool" data-act="copyjoin">Copy</button><span class="tr">${S.created.key ? "Includes the remote-control key. " : "No remote-control key yet: approve the repeater, then press Join code on its row. "}Keep it private: it contains the repeater's password.</span></div>` : S.created.password ? ` password <code>${esc(S.created.password)}</code> (shown once; copy it now)` : ""}</div>` : "";
+  const created = S.created ? `<div class="warnb" style="margin-top:10px;background:var(--ok-bg);border-color:var(--ok);color:var(--ink)"><b>${esc(S.created.title)}</b><br>Account <code>${esc(S.created.name)}</code>${S.created.setup ? `<div class="tr" style="margin:6px 0">Client id <code style="font-size:0.6875rem">${esc(S.created.clientId)}</code>. In the phone app, paste this <b>setup code</b>:</div><textarea id="csetupText" readonly rows="3" style="width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace;font-size:0.75rem" data-keep="0">${esc(S.created.setup)}</textarea><div class="row"><button class="tool" data-act="copysetup">Copy setup code</button><span class="tr">Shown once: it contains the password. Keep it private.</span></div>` : ""}${S.created.join ? `<div class="tr" style="margin:6px 0">On the repeater's Console page (or over USB), paste this <b>one line</b> and press Enter. It sets the broker, the account, the area${S.created.key ? ", remote control" : ""} and the bridge, and connects:</div><textarea id="joinText" readonly rows="3" style="width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px;font-family:ui-monospace,Consolas,monospace;font-size:0.75rem" data-keep="0">set mqtt.join ${esc(S.created.join)}</textarea><div class="row"><button class="tool" data-act="copyjoin">Copy</button><span class="tr">${S.created.key ? "Includes the remote-control key. " : "No remote-control key yet: approve the repeater, then press Join code on its row. "}Keep it private: it contains the repeater's password.</span></div>` : S.created.password ? ` password <code>${esc(S.created.password)}</code> (shown once; copy it now)` : ""}</div>` : "";
   return `<div class="panels">${pendHtml}
     ${panel("Add an account", "creates it on the broker", `<div class="row"><input id="newName" placeholder="name, e.g. hilltop-1" style="background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 10px"><select id="newRole" data-keep="1"><option>repeater</option><option>client</option><option>viewer</option></select><input id="newDev" placeholder="device id (optional: repeater approves later; client gets a new id)" style="flex:1;min-width:260px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 10px"><button class="tool" data-act="addacc">Add</button></div>${created}`, "accts")}
     ${panel("Accounts", `${o.accounts.length} on the broker`, table(["", "Account", "Role", "Device id", "Now", "Last login", "Actions"], rows), "accts")}
@@ -928,21 +1036,21 @@ function vUsers(o) {
 }
 function vSettings(o) {
   if (o.me && o.me.role !== "admin") return `<div class="panels">${panel("Your password", "the login for this page: " + esc(o.me.name), `<div class="row"><input id="pwCur" type="password" placeholder="current password" autocomplete="current-password"><input id="pwNew" type="password" placeholder="new password (12+ characters)" autocomplete="new-password"><input id="pwNew2" type="password" placeholder="repeat it" autocomplete="new-password"><button class="tool" data-act="pw">Change</button></div><div class="tr" id="pwMsg" style="margin-top:6px"></div>`, "password", "s6")}${panel("What this login can do", "", `<div class="tr">${o.me.role === "owner" ? "See the whole network and every message; control and update your own repeater(s); send messages." : "See the whole network and every message."} The administrator manages logins.</div>`, "", "s6")}</div>`;
-  const c = o.config, a = c.alerts, num = (k, label, hint) => `<tr><td><b>${label}</b><div class="tr" style="font-size:11px">${hint || ""}</div></td><td><input data-cfg="${k}" value="${esc(c[k])}" style="width:100px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr>`;
+  const c = o.config, a = c.alerts, num = (k, label, hint) => `<tr><td><b>${label}</b><div class="tr" style="font-size:0.6875rem">${hint || ""}</div></td><td><input data-cfg="${k}" value="${esc(c[k])}" style="width:100px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr>`;
   const chk = (k, label, obj = c) => `<label style="display:block;margin:4px 0"><input type="checkbox" data-cfg="${k}"${obj === a ? ' data-al="1"' : ""} ${obj[k] ? "checked" : ""}> ${label}</label>`;
   return `<div class="panels">
     ${panel("Checks", "when to warn", `<table><tbody>${num("stale_minutes", "A repeater is silent after (minutes)", "2 to 1440")}${num("cert_warn_days", "Certificate amber under (days)", "")}${num("cert_bad_days", "Certificate red under (days)", "")}${num("disk_warn_pct", "Disk amber over (%)", "")}${num("mem_warn_pct", "Memory amber over (%)", "")}${num("flap_count", "Reconnecting often: connections in 10 min", "")}${num("skew_seconds", "Clock off by more than (seconds)", "")}${num("auth_fail_warn", "Refused logins an hour: amber from", "")}${num("auth_fail_bad", "Refused logins an hour: red from", "")}${num("route_live_minutes", "Route is live if seen within (minutes)", "5 to 1440")}${num("route_silent_minutes", "Route is silent after (minutes)", "30 to 10080, more than the live limit")}${num("route_busy_packets", "A route is busy from (packets in 7 days)", "only busy routes can raise an alert")}${num("battery_low_mv", "Battery low limit (mV)", "3000 to 4000; drawn on the battery trend")}${num("airtime_warn_pct", "Airtime alert over (% of time transmitting)", "1 to 100")}${num("airtime_warn_minutes", "...sustained for (minutes)", "5 to 120")}${num("newnode_max_per_hour", "New-node alerts at most per hour", "1 to 100")}${num("newnode_warmup_minutes", "New-node alerts start after (minutes)", "quiet while the dashboard starts")}${num("traffic_keep_days", "Keep traffic statistics (days)", "7 to 1000")}${num("telem_keep_days", "Keep sensor and airtime readings (days)", "8 to 730")}${num("snr_worse_db", "Signal worse by (dB) to alert", "1 to 30; last 24 h median against the 7 days before")}${num("snr_min_samples", "...needs at least (packets) in each period", "5 to 1000")}${num("drift_seconds", "Node clock off by more than (seconds)", "60 to 86400; the Watchtower table and the optional alert")}${num("tx_headroom_db", "Transmit power advice: headroom (dB)", "3 to 30; advisory only")}${num("backup_keep", "Database backups kept", "1 to 60; one a day")}${num("backup_hour", "Backup at or after (hour, UTC)", "0 to 23")}</tbody></table>`, "settings", "s6")}
-    ${panel("General", "", `<table><tbody><tr><td><b>Title</b></td><td><input data-cfg="title" value="${esc(c.title)}" style="width:100%;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr>${num("keep_days", "Keep history for (days)", "1 to 90")}<tr><td><b>Join codes: area code</b><div class="tr" style="font-size:11px">three characters, as set on the repeaters</div></td><td><input data-cfg="join_iata" value="${esc(c.join_iata)}" style="width:100px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr></tbody></table>${chk("join_bridge", "Join codes and approvals switch the bridge on (the repeater passes on packets from the other repeaters)")}
+    ${panel("General", "", `<table><tbody><tr><td><b>Title</b></td><td><input data-cfg="title" value="${esc(c.title)}" style="width:100%;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr>${num("keep_days", "Keep history for (days)", "1 to 90")}<tr><td><b>Join codes: area code</b><div class="tr" style="font-size:0.6875rem">three characters, as set on the repeaters</div></td><td><input data-cfg="join_iata" value="${esc(c.join_iata)}" style="width:100px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr></tbody></table>${chk("join_bridge", "Join codes and approvals switch the bridge on (the repeater passes on packets from the other repeaters)")}
     ${chk("enrol_enabled", "Let repeaters that have no account ask to join (they knock, you approve in Accounts)")}${chk("publish_decoded", "Also publish decoded messages, adverts and node status on MQTT (umcnet/v1/…/messages, adverts, nodes) for Home Assistant, Node-RED and other apps; the radio traffic between repeaters is unchanged")}${chk("control_enabled", "Allow remote control of repeaters")}${chk("map_publish", "Allow the administrator to publish a repeater to map.meshcore.dev (a button per repeater on the Repeaters tab; never automatic; its name and position become public)")}${chk("confirm_risky", "Ask me to confirm risky commands (restart, radio, region, bridge)")}`, "settings", "s6")}
     ${panel("Alerts", "tell me when something needs attention", `<div class="row"><input data-cfg="url" data-al="1" value="${esc(a.url)}" placeholder="https://ntfy.sh/your-topic   or any web address that accepts a POST" style="flex:1;min-width:280px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 10px"></div>
       ${chk("enabled", "Send alerts", a)}${chk("offline", "A repeater goes silent", a)}${chk("online", "A silent repeater comes back", a)}${chk("pending", "A repeater is waiting for approval", a)}${chk("auth_fail", "Many refused logins", a)}${chk("cert", "Certificate expires soon", a)}${chk("disk", "Disk nearly full", a)}${chk("collision", "Two repeaters share an ID (2 or 3 bytes)", a)}${chk("airtime", "A repeater transmits too much", a)}${chk("newnode", "A new node is heard", a)}${chk("route_silent", "A busy route goes silent (off by default)", a)}${chk("snr_worse", "A node's signal has got worse (SNR)", a)}${chk("clock_drift", "A node's clock is far out (off by default: the Diagnostics table reports it anyway)", a)}
       <div class="row" style="margin-top:8px"><button class="tool" data-act="alerttest">Send a test</button><span class="tr" id="altMsg"></span></div>`, "alerts", "s6")}
     ${panel("Silent limit per repeater", "overrides the global limit; empty uses it (" + c.stale_minutes + " min)", table(["Repeater", "Silent after (minutes)"], (o.devices || []).map(d => `<tr><td>${esc(d.name || d.id.slice(0, 8))} <span class="tr">${d.id.slice(0, 8)}</span></td><td><input data-so="${esc(d.id)}" value="${esc((c.silent_overrides || {})[d.id] || "")}" placeholder="${c.stale_minutes}" style="width:100px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr>`), "No repeater has reported yet.") + `<div class="tr" style="margin-top:6px">2 to 1440. A silent alert is sent once, with a recovery message when the repeater is well back, and not again within 30 minutes of that.</div>`, "silentlim", "s6")}
     ${panel("Dashboard password", "the login for this page", `<div class="row"><input id="pwCur" type="password" placeholder="current password" autocomplete="current-password" style="background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 10px"><input id="pwNew" type="password" placeholder="new password (12+ characters)" autocomplete="new-password" style="background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 10px"><input id="pwNew2" type="password" placeholder="repeat it" autocomplete="new-password" style="background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 10px"><button class="tool" data-act="pw">Change</button></div><div class="tr" id="pwMsg" style="margin-top:6px"></div>`, "password", "s6")}
-    ${panel("Public channel catalogue", "names and labels of public MeshCore channels (CC0), used to recognise channels heard on your mesh", (k => `<div class="tr" style="font-size:11px">Public #hashtag channels are recognised from the catalogue: a channel is added, labelled, only after real packets open with its key. Private channels and rooms are never read. Source: github.com/marcelverdult/meshcore-channels (CC0 1.0).</div><div class="row" style="margin-top:8px;gap:12px;flex-wrap:wrap;align-items:center"><label><input type="checkbox" id="ctOn" ${k.enabled ? "checked" : ""}> use the catalogue (hashtag channels)</label><label title="These keys are published openly in the catalogue. Off by default."><input type="checkbox" id="ctKeyed" ${k.keyed ? "checked" : ""}> also use channels whose key the catalogue publishes (these keys are public)</label><label>refresh every <input id="ctHours" value="${k.refresh_hours}" style="width:50px"> hours (1 to 720)</label></div><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center"><label style="flex:1;min-width:280px">address <input id="ctUrl" value="${esc(k.url)}" style="width:100%"></label><button class="tool" data-act="savecat">Save catalogue</button><button class="tool" data-act="synccat">Sync now</button><span class="tr" id="ctMsg"></span></div>`)(c.catalogue || {}), "catcfg")}
-    ${panel("Messaging", "channels and regions the Messages tab reads and sends to", (m => `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><b>Channels</b><div class="tr" style="font-size:11px">One per line. A #hashtag channel needs only its name (<code>#yorkshire</code>); any other channel needs its key after the name (<code>Public izOH6cXN6mrJ5e26oRXNcg==</code>).</div><textarea id="mcChans" rows="8" style="width:100%;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px">${esc(m.channels.map(c => c.name + (c.psk ? " " + c.psk : "")).join("\n"))}</textarea></div><div style="flex:1;min-width:220px;${REGIONS_UI ? "" : "display:none"}"><b>Regions</b><div class="tr" style="font-size:11px">The region names your repeaters use (as in <code>region</code> on the repeater). A scoped message is matched to one of these by its code.</div><textarea id="mcRegs" rows="8" style="width:100%;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px">${esc(m.regions.join("\n"))}</textarea></div></div><div class="row" style="margin-top:8px;gap:12px;flex-wrap:wrap;align-items:center"><label><input type="checkbox" id="mcTx" ${m.tx_enabled ? "checked" : ""}> allow sending from the dashboard</label><label>sender name <input id="mcSender" value="${esc(m.sender)}" style="width:150px"></label><label>keep messages <input id="mcKeep" value="${m.keep_days}" style="width:60px"> days</label><button class="tool" data-act="savemsgcfg">Save messaging</button><span class="tr" id="mcMsg"></span></div>`)(c.messages), "msgcfg")}
+    ${panel("Public channel catalogue", "names and labels of public MeshCore channels (CC0), used to recognise channels heard on your mesh", (k => `<div class="tr" style="font-size:0.6875rem">Public #hashtag channels are recognised from the catalogue: a channel is added, labelled, only after real packets open with its key. Private channels and rooms are never read. Source: github.com/marcelverdult/meshcore-channels (CC0 1.0).</div><div class="row" style="margin-top:8px;gap:12px;flex-wrap:wrap;align-items:center"><label><input type="checkbox" id="ctOn" ${k.enabled ? "checked" : ""}> use the catalogue (hashtag channels)</label><label title="These keys are published openly in the catalogue. Off by default."><input type="checkbox" id="ctKeyed" ${k.keyed ? "checked" : ""}> also use channels whose key the catalogue publishes (these keys are public)</label><label>refresh every <input id="ctHours" value="${k.refresh_hours}" style="width:50px"> hours (1 to 720)</label></div><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center"><label style="flex:1;min-width:280px">address <input id="ctUrl" value="${esc(k.url)}" style="width:100%"></label><button class="tool" data-act="savecat">Save catalogue</button><button class="tool" data-act="synccat">Sync now</button><span class="tr" id="ctMsg"></span></div>`)(c.catalogue || {}), "catcfg")}
+    ${panel("Messaging", "channels and regions the Messages tab reads and sends to", (m => `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><b>Channels</b><div class="tr" style="font-size:0.6875rem">One per line. A #hashtag channel needs only its name (<code>#yorkshire</code>); any other channel needs its key after the name (<code>Public izOH6cXN6mrJ5e26oRXNcg==</code>).</div><textarea id="mcChans" rows="8" style="width:100%;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px">${esc(m.channels.map(c => c.name + (c.psk ? " " + c.psk : "")).join("\n"))}</textarea></div><div style="flex:1;min-width:220px;${REGIONS_UI ? "" : "display:none"}"><b>Regions</b><div class="tr" style="font-size:0.6875rem">The region names your repeaters use (as in <code>region</code> on the repeater). A scoped message is matched to one of these by its code.</div><textarea id="mcRegs" rows="8" style="width:100%;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:8px">${esc(m.regions.join("\n"))}</textarea></div></div><div class="row" style="margin-top:8px;gap:12px;flex-wrap:wrap;align-items:center"><label><input type="checkbox" id="mcTx" ${m.tx_enabled ? "checked" : ""}> allow sending from the dashboard</label><label>sender name <input id="mcSender" value="${esc(m.sender)}" style="width:150px"></label><label>keep messages <input id="mcKeep" value="${m.keep_days}" style="width:60px"> days</label><button class="tool" data-act="savemsgcfg">Save messaging</button><span class="tr" id="mcMsg"></span></div>`)(c.messages), "msgcfg")}
     <div class="s12 row" style="margin:0"><button class="tool" data-act="savecfg" style="background:var(--accent);color:var(--accent-ink);border-color:var(--accent);padding:8px 18px">Save settings</button><span class="tr" id="cfgMsg"></span></div>
-    ${panel("Appearance", "colour theme, kept in this browser", `<div class="row">${D.themeSwitch()}<span class="tr">Overview: navy and blue. Analytics: graphite and multi-colour.</span></div>`, "", "s6")}
+    ${panel("Appearance", "colour theme and display options, kept in this browser", `<div class="row">${D.themeSwitch()}<span class="tr">Overview: navy and blue. Analytics: graphite and multi-colour.</span></div><div class="row" style="margin-top:8px">${D.a11ySwitch()}<span class="tr">High contrast: white on black, strong borders. Large text: bigger type throughout.</span></div>`, "", "s6")}
     ${panel("Downloads", "", `<div class="row"><a href="/api/export/config.json">Settings (JSON)</a></div>`, "", "s6")}
   </div>`;
 }
@@ -957,14 +1065,18 @@ document.addEventListener("click", async e => {
   }
   if (b.dataset.apply) {
     const v = $("#" + b.dataset.fid).value.trim(); if (!v) return flash("ctlMsg", "Enter a value first", false);
-    const k = b.dataset.apply; if (!confirm(`Set ${k} to ${v} on this repeater?`)) return;
-    const r = await runCmd(`set ${k} ${v}`, true); if (r && r.ok) { const g = await runCmd(`get ${k}`, false, true); if (g && g.ok) { (S.vals[S.sel] = S.vals[S.sel] || {})[k] = g.reply; draw(); } } return;
+    await applySettings({[b.dataset.apply]: v}); draw(); return;
   }
   if (b.dataset.mappub) return mapPublish(b.dataset.mappub);
   if (b.dataset.acc) return accountAction(b.dataset.acc, b.dataset.name, b.dataset.prefix);
   if (b.dataset.svc) { if (!confirm("Restart " + b.dataset.svc + "?")) return; const r = await post("/api/service", {name: b.dataset.svc}); if ($("#cfgMsg")) flash("cfgMsg", r.ok ? "Restarting…" : r.error, !!r.ok); else alert(r.ok ? "Restarting " + b.dataset.svc + "…" : r.error); return; }
   const act = b.dataset.act; if (!act) return;
+  if (act === "applyall") {
+    const wanted = {}; FIELDS.forEach(g => g[1].forEach(f => { const el = $("#cf_" + f[0].replace(/\W/g, "_")); if (el && el.value.trim()) wanted[f[0]] = el.value.trim(); }));
+    await applySettings(wanted); draw(); return;
+  }
   if (act === "read") {
+    if (S.verify) S.verify[S.sel] = {};
     S.msg = "Reading…"; draw(); const cmds = FIELDS.flatMap(g => g[1].map(f => "get " + f[0]));
     const r = await post("/api/control/batch", {device: S.sel, cmds}); const v = S.vals[S.sel] = S.vals[S.sel] || {}; let ok = 0;
     (r.results || []).forEach(x => { if (x.ok) { v[x.cmd.slice(4)] = x.reply; ok++; } }); S.msg = ok ? `Read ${ok} of ${cmds.length} settings` : ((r.results && r.results[0] && r.results[0].error) || "No answer"); draw(); return;
@@ -1073,13 +1185,14 @@ const nsSelect = () => {
 };
 function nsFrame() {
   const w = $("#nsWrap"); if (!w) return null;
-  if (!w.dataset.built) { w.innerHTML = panel("Node statistics", "activity hour by hour, from the traffic history", `<div class="row" id="nsCtl" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"></div><div id="nsBody"></div>`, "nstats", "s12") + panel("Link checks", "our own repeaters, last 48 hours", `<div id="nsChecks"></div>`, "nschecks", "s12"); w.dataset.built = "1"; }
+  if (!w.dataset.built) { w.innerHTML = panel("Node statistics", "activity hour by hour, from the traffic history", `<div class="row" id="nsCtl" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"></div><div id="nnEdit"></div><div id="nsBody"></div>`, "nstats", "s12") + nnPanel() + panel("Link checks", "our own repeaters, last 48 hours", `<div id="nsChecks"></div>`, "nschecks", "s12"); w.dataset.built = "1"; }
   const ctl = $("#nsCtl"); const key = ((S.net && S.net.nodes) || []).length + ":" + nsNode + ":" + nsDays;
   if (ctl && nsBuilt !== key) { ctl.innerHTML = nsSelect(); nsBuilt = key; }
   return w;
 }
 async function nsLoad() {
   if (!nsFrame()) return;
+  nnEdit(); nnLoad();
   const body = $("#nsBody");
   if (!nsNode) body.innerHTML = `<div class="empty">Choose a node to see when it has been heard, and by whom.</div>`;
   else {
@@ -1117,6 +1230,49 @@ document.addEventListener("click", e => {
   nsDownload(b.dataset.nsexport);
 });
 
+// Node notes (2.41): a free-text note (500 characters at most) on any node, written by the administrator and readable by everyone who signs in
+const NN = {q: "", t: 0, busy: false, list: null};
+const nnMine = key => (((S.net && S.net.nodes) || []).find(x => x.key === key) || {}).note || "";
+function nnPanel() {
+  return panel("Node notes", "your own notes on nodes, kept on this server", `<div class="row"><label class="sr-only" for="nnQ">Search notes</label><input id="nnQ" type="search" data-keep="1" placeholder="Search notes, names or keys" value="${esc(NN.q)}" style="flex:1 1 200px;min-width:0"><span class="tr" id="nnCount"></span></div><div id="nnList" style="margin-top:8px"><span class="tr">loading…</span></div>`, "", "s12");
+}
+async function nnLoad(force) {
+  const box = document.getElementById("nnList"); if (!box) return;
+  if (!force && NN.list && Date.now() - NN.t < 20000) { nnShow(); return; }
+  if (NN.busy) return; NN.busy = true; const q = NN.q;
+  try { NN.list = (await jget("/api/node/notes?q=" + encodeURIComponent(q))).notes; NN.t = Date.now(); NN.err = ""; } catch (e) { NN.err = e.message || "failed"; NN.t = Date.now() - 10000; }
+  finally { NN.busy = false; }
+  if (q !== NN.q) return nnLoad(true);
+  nnShow();
+}
+function nnShow() {
+  const box = document.getElementById("nnList"); if (!box) return;
+  const c = document.getElementById("nnCount");
+  if (NN.err) { box.innerHTML = `<div class="empty">Could not load the notes: ${esc(NN.err)}</div>`; if (c) c.textContent = ""; return; }
+  const l = NN.list || []; if (c) c.textContent = l.length + (l.length === 1 ? " note" : " notes");
+  box.innerHTML = table(["Node", "Note", "Saved", ""], l.map(x => `<tr><td><b>${esc(x.name)}</b><div class="tr" style="font-size:0.6875rem">${esc(x.id.slice(0, 12))}</div></td><td style="white-space:normal"><div class="nnnote">${esc(x.note)}</div></td><td class="tr">${ago(x.ts)}${x.who ? " by " + esc(x.who) : ""}</td><td><button class="tool" data-nnopen="${esc(x.id)}">Open</button></td></tr>`), NN.q ? "No note matches that search." : "No notes yet. Choose a node under Node statistics to add one.");
+}
+function nnEdit() {
+  const box = document.getElementById("nnEdit"); if (!box) return;
+  if (box.dataset.key === nsNode && box.dataset.dirty === "1") return;
+  if (!nsNode) { box.innerHTML = ""; box.dataset.key = ""; return; }
+  const note = nnMine(nsNode), admin = isAdm(S.o); box.dataset.key = nsNode; box.dataset.dirty = "";
+  box.innerHTML = admin ? `<div class="nnbox" style="margin-bottom:10px"><label for="nnText"><b>Note on this node</b> <span class="tr">(shown to everyone who signs in; ${500} characters at most)</span></label><textarea id="nnText" maxlength="500" data-keep="1" placeholder="For example: mounted on the church tower, owner is Sam">${esc(note)}</textarea><div class="row" style="margin-top:6px"><button class="tool" data-nnsave="1">Save note</button><span class="tr" id="nnCnt">${note.length} / 500</span><span class="tr" id="nnMsg" role="status"></span></div></div>`
+    : (note ? `<div class="nnbox" style="margin-bottom:10px"><b>Note on this node</b><div class="nnnote">${esc(note)}</div></div>` : "");
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "nnText") { const b = document.getElementById("nnEdit"); if (b) b.dataset.dirty = "1"; const c = document.getElementById("nnCnt"); if (c) c.textContent = e.target.value.length + " / 500"; }
+  else if (e.target.id === "nnQ") { NN.q = e.target.value; clearTimeout(NN.tm); NN.tm = setTimeout(() => nnLoad(true), 250); }
+});
+document.addEventListener("click", async e => {
+  const o = e.target.closest("[data-nnopen]"); if (o) { nsNode = o.dataset.nnopen; nsBuilt = ""; const b = document.getElementById("nnEdit"); if (b) b.dataset.dirty = ""; nsLoad(); const w = document.getElementById("nsCtl"); if (w) w.scrollIntoView({block: "center"}); return; }
+  if (!e.target.closest("[data-nnsave]")) return;
+  const t = document.getElementById("nnText"), m = document.getElementById("nnMsg"); if (!t || !nsNode) return;
+  const r = await post("/api/node/note", {id: nsNode, note: t.value});
+  if (m) { m.textContent = r.ok ? (r.note ? "Saved" : "Note removed") : (r.error || "Could not save"); m.style.color = r.ok ? "var(--ok)" : "var(--bad)"; }
+  if (r.ok) { const nd = ((S.net && S.net.nodes) || []).find(x => x.key === nsNode); if (nd) nd.note = r.note; const b = document.getElementById("nnEdit"); if (b) b.dataset.dirty = ""; NN.t = 0; nnLoad(true); }
+});
+
 function vNetwork(o) {
   S.netUp = false; S.map = null; S.layer = null;
   return `<div class="panels">
@@ -1142,10 +1298,10 @@ function popupHtml(x, n, nodes, now) {
       ["Battery", st.battery_mv ? (st.battery_mv / 1000).toFixed(2) + " V" : ""], ["Noise floor", st.noise_floor != null ? st.noise_floor + " dBm" : ""], ["Last signal", i.rssi != null ? `${i.rssi} dBm${i.snr != null ? " · SNR " + i.snr + " dB" : ""}` : ""],
       ["Air time", air], ["Heard", `${i.pm} packets/min · ${i.n_rx} received · ${i.n_tx} sent (since the dashboard started)`], ["Packet mix", mix], ["Bridge", bridge], ["Include transmitted", esc(i.include_tx)],
       ["Adverts", i.advert_every ? `zero-hop every ${esc(i.advert_every)} h · flood every ${esc(i.flood_advert_every || "?")} h` : ""], ["Flood hops", esc(i.flood_max)], ["Queue / errors", st.queue_len != null ? `${st.queue_len} queued · ${st.errors || 0} errors` : ""],
-      ["Clock", i.skew != null ? (Math.abs(i.skew) < 60 ? "right" : "off by " + Math.round(i.skew) + " s") : ""], ["Remote control", i.has_key ? "key stored" : "no key yet"]]) +
+      ["Clock", i.skew != null ? (Math.abs(i.skew) < 60 ? "right" : "off by " + Math.round(i.skew) + " s") : ""], ["Remote control", i.has_key ? "key stored" : "no key yet"], ["Note", x.note ? `<span class="nnnote">${esc(x.note)}</span>` : ""]]) +
       ltab("Hears directly or nearby", hears, l => l.node) + `<div style="margin-top:8px"><button class="tool" data-act="gocontrol" data-id="${x.key}">Open Control</button></div></div>`;
   }
-  return `<div class="pop"><h3>${esc(x.name)}</h3>` + pkv([["Kind", KINDN[x.type] || "node"], ["Key", `<code style="font-size:10px;word-break:break-all">${esc(x.key)}</code>`], ["Position", pos], ["Last heard", ago(x.last)], ["First heard", ago(x.first)], ["Adverts heard", x.adverts]]) + ltab("Heard by", heardBy, l => l.recv) + `</div>`;
+  return `<div class="pop"><h3>${esc(x.name)}</h3>` + pkv([["Kind", KINDN[x.type] || "node"], ["Key", `<code style="font-size:0.625rem;word-break:break-all">${esc(x.key)}</code>`], ["Position", pos], ["Last heard", ago(x.last)], ["First heard", ago(x.first)], ["Adverts heard", x.adverts], ["Note", x.note ? `<span class="nnnote">${esc(x.note)}</span>` : ""]]) + ltab("Heard by", heardBy, l => l.recv) + `</div>`;
 }
 
 async function grpLoad(force) {
@@ -1370,7 +1526,7 @@ async function netUpdate() {
   const dir = n.links.filter(l => l.hops === 0).length, one = n.links.filter(l => l.hops === 1).length, more = n.links.filter(l => l.hops >= 2).length;
   const kp = [kpi("◎", "Nodes known", n.nodes.length, `${placed.length} with a position`), kpi("⇄", "Links seen", n.links.length, "pairs that hear each other"), kpi("●", "Heard directly", dir, "green lines", "up"), kpi("◐", "One hop", one, "blue lines"), kpi("○", "Two or more hops", more, "purple, amber, orange"), kpi("✉", "Packets followed", n.journeys.length, "latest 80 below")].join("");
   const name = k => (nodes[k] && nodes[k].name) || k.slice(0, 8);
-  const lrows = links.slice().sort((a, b) => a.hops - b.hops || b.n - a.n).slice(0, 200).map(l => `<tr><td><b>${esc(name(l.recv))}</b></td><td>${esc(name(l.node))} <span class="tr">${KINDN[(nodes[l.node] || {}).type] || ""}</span></td><td><span style="color:${HOPC(l.hops)}">●</span> ${HOPN(l.hops)}</td><td>${l.n}</td><td>${l.snr ?? ""}${l.rssi != null ? " / " + l.rssi : ""}</td><td>${Object.entries(l.types).map(([k, v]) => k + " " + v).join(", ")}</td><td>${ago(l.last)}</td></tr>`);
+  const lrows = links.slice().sort((a, b) => a.hops - b.hops || b.n - a.n).slice(0, 200).map(l => `<tr><td><b>${esc(name(l.recv))}</b></td><td>${esc(name(l.node))} <span class="tr">${KINDN[(nodes[l.node] || {}).type] || ""}</span>${(nodes[l.node] || {}).note ? ` <span class="tag" title="${esc(nodes[l.node].note)}">note</span>` : ""}</td><td><span style="color:${HOPC(l.hops)}">●</span> ${HOPN(l.hops)}</td><td>${l.n}</td><td>${l.snr ?? ""}${l.rssi != null ? " / " + l.rssi : ""}</td><td>${Object.entries(l.types).map(([k, v]) => k + " " + v).join(", ")}</td><td>${ago(l.last)}</td></tr>`);
   const jrows = n.journeys.slice(0, 60).map(j => `<tr><td>${clock(j.t).split(", ").pop()}</td><td>${esc(j.type)}</td><td style="white-space:normal"><b>${esc(nodes[j.from] ? nodes[j.from].name : j.from || "?")}</b>${j.path.map(p => ` <span class="tr">→</span> <span style="color:${p.n === p.h ? "var(--muted)" : "var(--ink)"}">${esc(p.n)}</span>`).join("")} <span class="tr">→</span> <b>${esc(name(j.to))}</b></td><td><span style="color:${HOPC(j.hops)}">●</span> ${HOPN(j.hops)}</td><td>${j.snr ?? ""}</td></tr>`);
   const unp = unplaced.length ? panel("Nodes without a position", unplaced.length + " heard, not on the map", `<div class="row" style="gap:6px;flex-wrap:wrap">${unplaced.slice(0, 80).map(x => `<span class="tag">${esc(x.name)}${x.connected ? " ●" : ""}</span>`).join("")}</div><p class="tr" style="margin-top:6px">A node appears on the map once it sends an advert that includes its location, or (for a repeater with control set up) once the dashboard has asked it where it is.</p>`, "", "s12") : "";
   $("#netBody").innerHTML = `<div class="kpis">${kp}</div><div class="panels">${panel("Links", `${links.length} shown`, table(["Heard by", "Node", "Nearest", "Packets", "SNR / RSSI", "Packet types", "Last"], lrows, "No links yet: they appear as the repeaters report adverts."), "network", "s7")}${panel("Confirmed neighbour links", "each repeater reports who it hears, every 30 minutes", table(["Repeater", "Hears", "Its SNR", "First seen", "Last seen"], (n.confirmed || []).map(l => { const all = (S.net && S.net.nodes) || []; const from = (all.find(x => x.key === l.a) || {}).name || l.a.slice(0, 8); const to = all.find(x => x.key.toUpperCase().startsWith(l.b)); return `<tr><td><b>${esc(from)}</b></td><td>${esc(to ? to.name : l.b)} <span class="tr">${esc(l.b)}</span></td><td>${(+l.snr).toFixed(1)} dB</td><td class="tr">${ago(l.first)}</td><td class="tr">${ago(l.last)}</td></tr>`; }), "No confirmed links yet: each repeater reports its neighbours within half an hour."), "neigh", "s12")}${panel("Packet journeys", "newest first", table(["When", "Type", "Route", "Hops", "SNR"], jrows, "Nothing yet."), "journeys", "s5")}${unp}</div>`;
@@ -1461,8 +1617,8 @@ function draw() {
     badge.hidden = !count;
     if (badge.textContent !== String(count)) badge.textContent = count;
   }
-  D.syncTheme();
-  const enrolHtml = nEnrol ? `<div class="enrolbar"><span style="font-size:20px">🔔</span><div><b>${nEnrol} repeater${nEnrol > 1 ? "s" : ""} asking to join</b><div class="tr">${o.enrol.pending.slice(0, 3).map(p => esc(p.name || "unnamed") + " (" + esc(p.id.slice(0, 8)) + "…)").join(", ")}${nEnrol > 3 ? " and more" : ""}</div></div><span class="sp"></span><button class="tool" data-t="accounts">Review and approve</button></div>` : "";
+  D.syncTheme(); D.syncA11y();
+  const enrolHtml = nEnrol ? `<div class="enrolbar"><span style="font-size:1.25rem">🔔</span><div><b>${nEnrol} repeater${nEnrol > 1 ? "s" : ""} asking to join</b><div class="tr">${o.enrol.pending.slice(0, 3).map(p => esc(p.name || "unnamed") + " (" + esc(p.id.slice(0, 8)) + "…)").join(", ")}${nEnrol > 3 ? " and more" : ""}</div></div><span class="sp"></span><button class="tool" data-t="accounts">Review and approve</button></div>` : "";
   if (S.enrolHtml !== enrolHtml) { $("#enrolBar").innerHTML = enrolHtml; S.enrolHtml = enrolHtml; }
   document.title = (o.config && o.config.title || "UMC Net") + " dashboard"; $("#sub").textContent = `${o.host} · broker ${o.sys["$SYS/broker/version"] || ""} · dashboard ${o.version}${o.me ? " · signed in as " + o.me.name + (o.me.role === "admin" ? " (administrator)" : o.me.role === "owner" ? " (controls " + ((o.me.devices || []).length) + " repeater" + ((o.me.devices || []).length === 1 ? "" : "s") + ")" : " (view only)") : ""}`;
   if (S.tab === "messages" && S.msgUp && $("#msgFeed")) { msgUpdate(); }
