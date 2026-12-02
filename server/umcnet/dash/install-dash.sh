@@ -83,7 +83,8 @@ DASH_USERS="$users" python3 - /etc/caddy/conf.d/umcnet.caddy.new <<'PYUSERS'
 import os, sys
 p = sys.argv[1]; t = open(p).read()
 lines = [l.strip() for l in os.environ["DASH_USERS"].splitlines() if l.strip()]
-assert t.count("__DASH_USERS__") == 2, "expected admin and API login blocks"\nopen(p, "w").write(t.replace("__DASH_USERS__", "\n\t\t\t".join(lines)))
+assert t.count("__DASH_USERS__") == 2, "expected admin and API login blocks"
+open(p, "w").write(t.replace("__DASH_USERS__", "\n\t\t\t".join(lines)))
 PYUSERS
 mv /etc/caddy/conf.d/umcnet.caddy.new /etc/caddy/conf.d/umcnet.caddy
 if caddy validate --config "$CF" --adapter caddyfile >/tmp/caddy-validate.log 2>&1; then
