@@ -1672,7 +1672,7 @@ class TxAdvice(unittest.TestCase):
 class Watchtower(unittest.TestCase):
     def test_view_has_all_four_parts_and_survives_empty_data(self):
         dash.db_init(); dash.DEV.clear(); dash.NODES.clear(); v = dash.watchtower_view(); self.assertEqual({"now", "snr", "drift", "hops", "tx", "tx_label"}, set(v)); json.dumps(v)
-        self.assertEqual("2.41", dash.VERSION)
+        self.assertEqual("2.42", dash.VERSION)
     def test_advert_parse_still_reports_what_it_did(self):
         k, pkt = make_advert(ts=1); i = dash.parse_packet(pkt); self.assertEqual((k, "Hill"), (i["fkey"], i["name"])); self.assertEqual(2, i["atype"])
 
@@ -2892,3 +2892,24 @@ console.log(JSON.stringify({list, count, admin, viewer, none}));""", nn)
         self.assertIn("&#60;img", out["viewer"]); self.assertNotIn("textarea", out["viewer"]); self.assertNotIn("Save note", out["viewer"]); self.assertIn("No note matches that search.", out["none"])
         for frag in ("esc(x.note)", "esc(note)", "esc(nodes[l.node].note)"): self.assertIn(frag, HTML)
         self.assertNotRegex(HTML, r"\$\{x\.note\}|\$\{note\}")
+
+
+# ----------------------------------------------------------------------------- 2.42: why a repeater restarted
+class RebootTextTest(unittest.TestCase):
+    def test_power_on_with_everything(self):
+        t = dash.reboot_text({}, {"reset": "power-on", "prev_up": 7500, "rssi": -71, "boots": 12, "crashes": 3})
+        self.assertIn("power-on (power was cut or dipped)", t); self.assertIn("2h 5m", t); self.assertIn("-71 dBm", t); self.assertIn("12 restarts in all, 3 abnormal", t)
+
+    def test_old_firmware_sends_nothing(self):
+        self.assertEqual("restarted (this firmware does not report why)", dash.reboot_text({}, {}))
+        self.assertIn("does not report", dash.reboot_text({}, None))
+
+    def test_bad_values_ignored(self):
+        t = dash.reboot_text({}, {"reset": "x" * 40, "prev_up": True, "rssi": 5, "boots": "9", "crashes": 1})
+        self.assertEqual("restarted (this firmware does not report why)", t)
+
+    def test_unknown_reason_kept_unexplained(self):
+        self.assertEqual("restarted: sdio", dash.reboot_text({}, {"reset": "sdio"}))
+
+    def test_days_format(self):
+        self.assertIn("2d 3h", dash.reboot_text({}, {"reset": "crash", "prev_up": 2 * 86400 + 3 * 3600 + 5}))

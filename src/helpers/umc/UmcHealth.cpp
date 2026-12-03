@@ -180,6 +180,7 @@ void UmcHealth::begin() {
     if (prev_up > _saved_run_up) _base_uptime += prev_up - _saved_run_up;   // the unsaved tail of that run
     if (prev_up > _longest) _longest = prev_up;
   }
+  _prev_run = prev_up;
   _boots++;
   if (abnormal(reason)) _crashes++;
   _saved_run_up = 0;

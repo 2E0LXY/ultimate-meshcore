@@ -28,7 +28,7 @@ CFG = {
 }
 LOCK = threading.RLock()
 START = time.time()
-VERSION = "2.41"
+VERSION = "2.42"
 
 # ----------------------------------------------------------------------------- state
 SYS = {}                                   # "$SYS/..." -> [value, ts]
@@ -447,7 +447,10 @@ def on_publish(topic, payload, retained=False):
             if isinstance(j.get("stats"), dict):
                 d["stats"] = j["stats"]
                 if not retained:
-                    boot_note(d, j.get("boot_id", j["stats"].get("boot_id")), now)
+                    if boot_note(d, j.get("boot_id", j["stats"].get("boot_id")), now):
+                        try:
+                            if CONF["alerts"].get("reboot", True): send_alert("Repeater restarted: " + (d.get("name") or did[:8]), reboot_text(d, j["stats"]), "warn", "reboot")
+                        except Exception as e: sys.stderr.write("reboot alert: %s\n" % e)
                     try: airtime_note(did, j["stats"], now, d.get("boot_id"))
                     except Exception as e: sys.stderr.write("airtime: %s\n" % e)
             return
@@ -822,7 +825,7 @@ MSG_DEFAULTS = {"tx_enabled": True, "sender": "UMC-DASH", "keep_days": 30,
 DEFAULTS = {"publish_decoded": True, "web_users": {}, "messages": MSG_DEFAULTS, "map_hours": 24, "enrol_enabled": True, "join_bridge": True, "join_iata": "LBA", "title": "UMC Net", "stale_minutes": 15, "cert_warn_days": 14, "cert_bad_days": 5, "disk_warn_pct": 85, "mem_warn_pct": 85, "flap_count": 5, "skew_seconds": 120,
             "auth_fail_warn": 1, "auth_fail_bad": 20, "keep_days": 14,
             "conf_rev": 2, "traffic_keep_days": 400, "telem_keep_days": 90, "backup_keep": 7, "backup_hour": 3, "airtime_warn_pct": 10, "airtime_warn_minutes": 15, "newnode_max_per_hour": 6, "newnode_warmup_minutes": 30, "route_live_minutes": 60, "route_silent_minutes": 720, "route_busy_packets": 20, "battery_low_mv": 3500, "silent_overrides": {}, "confirm_risky": True, "control_enabled": True, "map_publish": False, "snr_worse_db": 4, "snr_min_samples": 20, "drift_seconds": 600, "tx_headroom_db": 10,
-            "alerts": {"enabled": False, "url": "", "offline": True, "online": True, "pending": True, "auth_fail": True, "cert": True, "disk": True, "control": True, "collision": True, "airtime": True, "newnode": True, "route_silent": False, "snr_worse": True, "clock_drift": False},
+            "alerts": {"enabled": False, "url": "", "offline": True, "online": True, "pending": True, "auth_fail": True, "cert": True, "disk": True, "control": True, "collision": True, "airtime": True, "newnode": True, "reboot": True, "route_silent": False, "snr_worse": True, "clock_drift": False},
             "labels": {},
             "catalogue": {"enabled": True, "url": "https://raw.githubusercontent.com/marcelverdult/meshcore-channels/main/channels-unique.json", "refresh_hours": 24, "keyed": False}}
 RANGES = {"map_hours": (1, 8760), "stale_minutes": (2, 1440), "cert_warn_days": (2, 60), "cert_bad_days": (1, 30), "disk_warn_pct": (50, 99), "mem_warn_pct": (50, 99), "flap_count": (2, 50),
@@ -2327,6 +2330,25 @@ def boot_note(d, boot, now):
     if old and old != boot:
         d["boot_changed"] = now; d["reboots"] = d.get("reboots", 0) + 1; return True
     return False
+
+RESET_MEANING = {"power-on": "power was cut or dipped", "brown-out": "supply voltage dropped below the minimum", "crash": "the firmware crashed",
+                 "task watchdog": "the main loop hung", "interrupt watchdog": "the processor hung", "watchdog": "a watchdog fired",
+                 "software": "it restarted itself (update or command)", "reset pin": "the reset button or pin", "deep sleep": "woke from deep sleep"}
+
+def reboot_text(d, st):
+    """One line saying why a repeater restarted, from the reset, prev_up and rssi fields of its status (all optional: older firmware sends none)."""
+    st = st if isinstance(st, dict) else {}
+    why = st.get("reset") if isinstance(st.get("reset"), str) and len(st["reset"]) <= 24 else None
+    out = "restarted"
+    if why: out += ": " + why + (" (%s)" % RESET_MEANING[why] if why in RESET_MEANING else "")
+    else: out += " (this firmware does not report why)"
+    pu = st.get("prev_up")
+    if isinstance(pu, int) and not isinstance(pu, bool) and pu > 0: out += "; the run before lasted " + (("%dd %dh" % (pu // 86400, pu % 86400 // 3600)) if pu >= 86400 else ("%dh %dm" % (pu // 3600, pu % 3600 // 60)) if pu >= 3600 else "%dm %ds" % (pu // 60, pu % 60))
+    rs = st.get("rssi")
+    if isinstance(rs, int) and not isinstance(rs, bool) and rs < 0: out += "; Wi-Fi %d dBm" % rs
+    b, c = st.get("boots"), st.get("crashes")
+    if isinstance(b, int) and isinstance(c, int) and not isinstance(b, bool) and not isinstance(c, bool): out += "; %d restarts in all, %d abnormal" % (b, c)
+    return out
 
 def duty_steps(rows, max_gap=3600):
     """rows: [(ts, tx_total, rx_total[, boot_id])] oldest first -> [(ts, seconds, tx_seconds, rx_seconds)] for each pair.

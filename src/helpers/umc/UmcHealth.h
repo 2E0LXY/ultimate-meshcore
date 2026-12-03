@@ -23,6 +23,13 @@ public:
   void note(const char* text);
   // The clock, when known, so log lines can carry a date (0 = unknown).
   void setEpoch(uint32_t epoch) { _epoch = epoch; }
+  // Why this boot happened ("power-on", "brown-out", "task watchdog", ...), "" off the ESP32.
+  const char* resetReason() const { return _reason; }
+  // How long the run before this boot lasted, in seconds; 0 when unknown (power-on resets lose it).
+  uint32_t prevRunSecs() const { return _prev_run; }
+  // Lifetime restarts and abnormal restarts (crash, watchdog, brown-out), as saved in flash.
+  uint32_t boots() const { return _boots; }
+  uint32_t crashes() const { return _crashes; }
 
 private:
   void load();
@@ -38,6 +45,7 @@ private:
   uint32_t _boots = 0, _crashes = 0, _first_epoch = 0, _longest = 0;
   uint32_t _base_uptime = 0, _base_rx = 0, _base_tx = 0;
   uint32_t _saved_run_up = 0;
+  uint32_t _prev_run = 0;
   uint32_t _last_rx = 0, _last_tx = 0;
   char _reason[24] = "";
 };

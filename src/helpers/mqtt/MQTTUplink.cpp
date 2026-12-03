@@ -4,6 +4,7 @@
 #include "JoinCode.h"
 #include "Enrol.h"
 #include <helpers/umc/UmcBootId.h>
+#include <helpers/umc/UmcHealth.h>
 
 #ifndef UMCNET_ENROL_USER
 #define UMCNET_ENROL_USER "enrol"                      // the public account a repeater knocks with; it can only send and receive enrolment messages
@@ -704,15 +705,22 @@ int MQTTUplink::buildStatusJson(char* buffer, size_t buffer_size, bool online, b
   snprintf(client_version, sizeof(client_version), "%s", CLIENT_VERSION);
   // boot_id and the advert counters are for the operator's own (custom) broker; public brokers get the standard fields only
   char boot_field[40];
-  char advert_fields[96];
+  char advert_fields[224];
   boot_field[0] = 0;
   advert_fields[0] = 0;
   if (custom) {
     char boot_hex[17];
     umcboot::toHex(umcboot::bootId(), boot_hex);
     snprintf(boot_field, sizeof(boot_field), ",\"boot_id\":\"%s\"", boot_hex);
-    snprintf(advert_fields, sizeof(advert_fields), ",\"advert_drop\":%lu,\"advert_skip\":%lu",
-             static_cast<unsigned long>(_advert.dropped()), static_cast<unsigned long>(_advert.skipped));
+    // Also in stats, custom broker only: why this boot happened ("reset"), how long the run before it lasted
+    // ("prev_up", 0 when unknown), lifetime restarts and abnormal restarts, and the Wi-Fi signal ("rssi", 0 when
+    // not connected). The dashboard uses them to tell a power cut from a crash or a watchdog.
+    snprintf(advert_fields, sizeof(advert_fields),
+             ",\"advert_drop\":%lu,\"advert_skip\":%lu,\"reset\":\"%s\",\"prev_up\":%lu,\"boots\":%lu,\"crashes\":%lu,\"rssi\":%d",
+             static_cast<unsigned long>(_advert.dropped()), static_cast<unsigned long>(_advert.skipped),
+             umc_health.resetReason(), static_cast<unsigned long>(umc_health.prevRunSecs()),
+             static_cast<unsigned long>(umc_health.boots()), static_cast<unsigned long>(umc_health.crashes()),
+             WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0);
   }
   char radio_info[48];
   snprintf(radio_info, sizeof(radio_info), "%.6f,%.1f,%u,%u", static_cast<double>(_last_status.radio_freq),
