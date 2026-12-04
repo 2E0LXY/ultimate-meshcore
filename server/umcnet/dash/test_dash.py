@@ -1672,7 +1672,7 @@ class TxAdvice(unittest.TestCase):
 class Watchtower(unittest.TestCase):
     def test_view_has_all_four_parts_and_survives_empty_data(self):
         dash.db_init(); dash.DEV.clear(); dash.NODES.clear(); v = dash.watchtower_view(); self.assertEqual({"now", "snr", "drift", "hops", "tx", "tx_label"}, set(v)); json.dumps(v)
-        self.assertEqual("2.42", dash.VERSION)
+        self.assertEqual("2.43", dash.VERSION)
     def test_advert_parse_still_reports_what_it_did(self):
         k, pkt = make_advert(ts=1); i = dash.parse_packet(pkt); self.assertEqual((k, "Hill"), (i["fkey"], i["name"])); self.assertEqual(2, i["atype"])
 
@@ -2913,3 +2913,32 @@ class RebootTextTest(unittest.TestCase):
 
     def test_days_format(self):
         self.assertIn("2d 3h", dash.reboot_text({}, {"reset": "crash", "prev_up": 2 * 86400 + 3 * 3600 + 5}))
+
+
+# ----------------------------------------------------------------------------- 2.43: a removed or replaced repeater leaves the list
+class DevicesHousekeeping(unittest.TestCase):
+    def test_device_without_an_account_is_dropped_once_silent(self):
+        keep, gone, live = "A" * 64, "B" * 64, "C" * 64
+        old = dash.accounts
+        try:
+            dash.accounts = lambda: [{"device": keep}]
+            dash.DEV.clear()
+            now = time.time()
+            dash.DEV[keep] = {"id": keep, "last": 0}                 # has an account: stays even when silent
+            dash.DEV[gone] = {"id": gone, "last": now - 700}         # no account, silent over 10 minutes: dropped
+            dash.DEV[live] = {"id": live, "last": now - 30}          # no account but still publishing: stays
+            dash.devices_housekeeping()
+            self.assertEqual({keep, live}, set(dash.DEV))
+        finally:
+            dash.accounts = old; dash.DEV.clear()
+
+    def test_retained_only_ghost_is_dropped(self):
+        ghost = "D" * 64
+        old = dash.accounts
+        try:
+            dash.accounts = lambda: []
+            dash.DEV.clear(); dash.DEV[ghost] = {"id": ghost, "last": 0}
+            dash.devices_housekeeping()
+            self.assertNotIn(ghost, dash.DEV)
+        finally:
+            dash.accounts = old; dash.DEV.clear()
