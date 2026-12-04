@@ -28,7 +28,7 @@ CFG = {
 }
 LOCK = threading.RLock()
 START = time.time()
-VERSION = "2.42"
+VERSION = "2.43"
 
 # ----------------------------------------------------------------------------- state
 SYS = {}                                   # "$SYS/..." -> [value, ts]
@@ -762,12 +762,24 @@ def snapshot_values():
         if n != "lo": vals["net_rx:" + n] = v["rx"]; vals["net_tx:" + n] = v["tx"]
     return vals
 
+def devices_housekeeping():
+    """Drop repeaters that no longer have an account (removed, replaced) once they have been silent for 10 minutes,
+    so a replaced unit does not linger as 'Reported offline'. A repeater that still publishes stays visible."""
+    ids = {a["device"] for a in accounts() if a.get("device")}
+    now = time.time()
+    with LOCK:
+        for did in list(DEV):
+            d = DEV[did]
+            if did not in ids and now - (d.get("last") or 0) > 600:
+                DEV.pop(did, None)
+
 def sampler_loop():
     while True:
         time.sleep(60)
         try:
             if int(time.time()) % 300 < 60: nodes_save()
             enrol_housekeeping()
+            devices_housekeeping()
             if int(time.time()) % 3600 < 60: messages_housekeeping()
             if int(time.time()) % 600 < 60: nodes_housekeeping()
             now = int(time.time()); vals = snapshot_values()
