@@ -164,12 +164,14 @@ const LF_TYPE = {ADVERT: 0, GRP_TXT: 1, TXT_MSG: 2, ACK: 3, PATH: 4, REQ: 5, RES
 const lfCol = t => { const k = LF_TYPE[String(t || "").toUpperCase()]; return k == null ? lfP().muted : lfP().c(k); };
 function lfElement() {
   if (LF.el) return LF.el;
-  const w = document.createElement("section"); w.className = "card wide lf";
+  const w = document.createElement("section"); w.className = "card wide lf"; w.style.position = "relative";
   w.innerHTML = '<div class="flow-title"><h2>Live data flow, both ways</h2><span id="lfStat" class="muted">waiting for packets</span></div>' +
     '<canvas id="lfCanvas" aria-label="Animated map of packets moving between the repeaters, the broker, the dashboards and apps"></canvas>' +
     '<div class="lf-legend"><span><i style="background:var(--s1)"></i>advert</span><span><i style="background:var(--s2)"></i>channel message</span><span><i style="background:var(--s3)"></i>direct message</span><span><i style="background:var(--s4)"></i>ack</span><span><i style="background:var(--s5)"></i>path</span><span><i style="background:var(--muted)"></i>other</span>' +
     '<span class="lf-note">observed RX → broker → dashboard; observed TX = outward ripple. No unconfirmed retransmissions are animated</span></div>';
-  LF.el = w; LF.cv = w.querySelector("canvas"); LF.ctx = LF.cv.getContext("2d");
+  w.insertAdjacentHTML("beforeend", '<div class="lf-legend" id="lfReps"></div><details id="lfWho" class="lf-whobox"></details><div id="lfTip" style="display:none;position:absolute;z-index:5;pointer-events:none;background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:6px 9px;font-size:11.5px;max-width:230px;box-shadow:0 4px 18px #0008"></div>');
+  LF.el = w; LF.cv = w.querySelector("canvas"); LF.ctx = LF.cv.getContext("2d"); LF.tip = w.querySelector("#lfTip");
+  LF.cv.addEventListener("mousemove", lfHover); LF.cv.addEventListener("mouseleave", () => { LF.tip.style.display = "none"; });
   addEventListener("resize", () => lfLayout(LF.o)); requestAnimationFrame(lfTick);
   return w;
 }
@@ -237,7 +239,7 @@ function lfNode(p, kind, now) {
     c.shadowBlur = 0; c.fillStyle = P.ink; c.font = "700 13px Inter,system-ui,sans-serif"; c.textAlign = "center"; c.fillText("UMC MQTT", p.x, p.y - 4); c.fillText("broker", p.x, p.y + 12);
     c.font = "11px Inter,system-ui,sans-serif"; c.fillStyle = P.muted; c.fillText(LF.o?.mqtt?.state || "", p.x, p.y + 28);
   } else {
-    const w = Math.max(118, c.measureText ? 0 : 0), P = lfP(), col = kind === "rep" ? P.c(0) : P.c(2);
+    const w = Math.max(118, c.measureText ? 0 : 0), P = lfP(), col = kind === "rep" ? lfRepCol(p.d.id) : P.c(2);
     const sub2 = kind === "rep" ? `↑ heard ${(Number(p.d.pm) || 0).toFixed(1)}/min   ↓ sent ${(Number((p.d.bridge || {}).passed_pm) || 0).toFixed(1)}/min` : (p.sub || "");
     c.font = "10.5px Inter,system-ui,sans-serif"; const sw = c.measureText(sub2).width;
     c.font = "700 12.5px Inter,system-ui,sans-serif"; const tw = Math.max(110, c.measureText(p.label).width + 26, sw + 22), h = sub2 ? 44 : 30;
@@ -250,10 +252,12 @@ function lfNode(p, kind, now) {
   c.restore();
 }
 
-// ---- repeaters, nodes and rooms heard in the last 24 h: dots down the left, a lane to the repeater that heard each, and a particle
-// every time one is heard again (real observations from the network feed, nothing invented).
-LF.heard = []; LF.hseen = new Map(); LF.hq = []; LF.hpulse = new Map(); LF.hinit = false; LF.hcount = [0, 0, 0]; LF.hmore = [0, 0, 0];
-const LF_GROUPS = ["Repeaters heard", "Nodes heard", "Rooms heard"], lfGroupOf = t => t === 2 ? 0 : t === 3 ? 2 : 1;
+// ---- repeaters, nodes and rooms heard in the last 24 h: dots down the left; a lane (in the colour of the repeater) from each one to EVERY
+// own repeater that heard it, and a particle + ripple at that repeater each time it is heard again. Real observations from the network feed.
+LF.heard = []; LF.hseen = new Map(); LF.hq = []; LF.hpulse = new Map(); LF.hinit = false; LF.hcount = [0, 0, 0]; LF.hmore = [0, 0, 0]; LF.hsig = "";
+const LF_GROUPS = ["Repeaters heard", "Nodes heard", "Rooms heard"], lfGroupOf = t => t === 2 ? 0 : t === 3 ? 2 : 1, lfGroupCol = g => lfP().c(g === 0 ? 4 : g === 2 ? 5 : 6);
+function lfRepCol(id) { const ids = LF.rep.map(r => r.d.id).sort(); const i = ids.indexOf(id); return lfP().c(i < 0 ? 0 : i); }
+function lfAgo(s) { s = Math.max(0, Date.now() / 1000 - s); return s < 90 ? Math.round(s) + " s ago" : s < 5400 ? Math.round(s / 60) + " min ago" : (s / 3600).toFixed(1) + " h ago"; }
 function lfHeardLayout() {
   if (!LF.w) return;
   const sw = Math.max(110, LF.w * 0.2), cols = Math.max(3, Math.floor((sw - 10) / 14)), band = LF.h / 3, rows = Math.max(1, Math.floor((band - 40) / 14));
@@ -266,54 +270,81 @@ function lfHeardLayout() {
 }
 function lfHeardIngest(n) {
   if (!n || !LF.o) return;
-  const now = Date.now() / 1000, own = new Set(LF.rep.map(r => r.d.id)), best = {};
-  for (const l of n.links || []) { if (own.has(l.recv) && (!best[l.node] || l.last > best[l.node].last)) best[l.node] = l; }
+  const now = Date.now() / 1000, own = new Set(LF.rep.map(r => r.d.id)), by = {};
+  for (const l of n.links || []) { if (own.has(l.recv) && now - l.last < 86400) (by[l.node] = by[l.node] || []).push({recv: l.recv, last: l.last, snr: l.snr, n: l.n, hops: l.hops}); }
   const list = (n.nodes || []).filter(x => x.key && !own.has(x.key) && x.last && now - x.last < 86400)
-    .map(x => ({key: x.key, name: x.name || x.key.slice(0, 8), last: x.last, g: lfGroupOf(x.type), rep: best[x.key] ? best[x.key].recv : null, x: null, y: 0}))
+    .map(x => ({key: x.key, name: x.name || x.key.slice(0, 8), last: x.last, g: lfGroupOf(x.type), hears: (by[x.key] || []).sort((a, b) => b.last - a.last), x: null, y: 0}))
     .sort((a, b) => b.last - a.last);
   const first = !LF.hinit; LF.hinit = true; let k = 0; LF.hcount = [0, 0, 0];
   for (const e of list) {
     LF.hcount[e.g]++;
-    const prev = LF.hseen.get(e.key), fresh = prev == null ? (first ? now - e.last < 900 : now - e.last < 180) : e.last > prev;
-    LF.hseen.set(e.key, e.last);
-    if (fresh) LF.hq.push({at: performance.now() + (first ? Math.min(9000, k++ * 350) : 0), e});
+    for (const h of e.hears) {
+      const id = e.key + "|" + h.recv, prev = LF.hseen.get(id), fresh = prev == null ? (first ? now - h.last < 900 : now - h.last < 180) : h.last > prev;
+      LF.hseen.set(id, h.last);
+      if (fresh) LF.hq.push({at: performance.now() + (first ? Math.min(9000, k++ * 350) : 0), e, recv: h.recv});
+    }
   }
   LF.heard = list; lfHeardLayout();
   const st = document.getElementById("lfStat");
   if (st) st.textContent += ` · heard in 24 h: ${LF.hcount[0]} repeaters, ${LF.hcount[1]} nodes, ${LF.hcount[2]} rooms`;
+  lfWho();
 }
-function lfHeardFire(e) {
-  const to = e.rep && LF.pos["r:" + e.rep], col = lfP().c(e.g === 0 ? 0 : e.g === 2 ? 3 : 1);
-  LF.hpulse.set(e.key, performance.now());
+// the colour key and the "who heard what" list, rebuilt only when something changed
+function lfWho() {
+  const key = document.getElementById("lfReps"), who = document.getElementById("lfWho"); if (!key || !who) return;
+  const ids = LF.rep.map(r => r.d.id).sort(), per = {}; for (const id of ids) per[id] = [];
+  for (const e of LF.heard) for (const h of e.hears) if (per[h.recv]) per[h.recv].push({e, h});
+  const sig = ids.map(i => i + per[i].map(x => x.e.key.slice(0, 6) + Math.floor(x.h.last / 60)).join("")).join("|");
+  if (sig === LF.hsig) return; LF.hsig = sig;
+  key.innerHTML = '<span class="muted">Lane colour = repeater that heard it:</span>' + LF.rep.map(r => `<span><i style="background:${lfRepCol(r.d.id)}"></i>${esc(r.label)}</span>`).join("");
+  const open = who.open;
+  who.innerHTML = "<summary>Which repeater heard what (last 24 h)</summary>" + LF.rep.map(r => { const l = per[r.d.id].sort((a, b) => b.h.last - a.h.last); return `<h3 style="color:${lfRepCol(r.d.id)}">${esc(r.label)} <span class="muted">· ${l.length} heard</span></h3>` + (l.length ? `<ul class="lf-who">${l.map(x => `<li><b>${esc(x.e.name)}</b> <span class="muted">${["repeater", "node", "room"][x.e.g]} · ${lfAgo(x.h.last)}${x.h.snr != null ? " · SNR " + x.h.snr + " dB" : ""}${x.h.n ? " · " + x.h.n + " pkts" : ""}${x.h.hops != null ? " · " + x.h.hops + " hops" : ""}</span></li>`).join("")}</ul>` : '<p class="muted">nothing heard</p>'); }).join("");
+  who.open = open;
+}
+function lfHeardFire(q) {
+  const e = q.e, to = LF.pos["r:" + q.recv], col = lfRepCol(q.recv);
+  LF.hpulse.set(e.key + "|" + q.recv, performance.now());
   if (!to || e.x == null || LF.reduced) return;
   lfSpawn({x: e.x, y: e.y, label: "h:" + e.key}, to, col, 2.4, -10, () => lfRipple(to, col, false));
 }
 function lfHeardDraw(c, now) {
   const P = lfP(), t = Date.now() / 1000;
-  while (LF.hq.length && LF.hq[0].at <= now) lfHeardFire(LF.hq.shift().e);
+  while (LF.hq.length && LF.hq[0].at <= now) lfHeardFire(LF.hq.shift());
   c.save(); c.setLineDash([3, 7]); c.lineDashOffset = -(now / 60) % 10;
   for (const e of LF.heard) {
-    const to = e.rep && LF.pos["r:" + e.rep]; if (!to || e.x == null) continue;
-    const fade = Math.max(0, 1 - (t - e.last) / 86400), pu = LF.hpulse.get(e.key), hot = pu && now - pu < 2500 ? 1 - (now - pu) / 2500 : 0;
-    c.beginPath(); c.moveTo(e.x, e.y); c.quadraticCurveTo((e.x + to.x) / 2, (e.y + to.y) / 2 - 10, to.x, to.y);
-    c.strokeStyle = al(P.c(e.g === 0 ? 0 : e.g === 2 ? 3 : 1), Math.min(.9, .16 + .22 * fade + .55 * hot)); c.lineWidth = 1 + hot * 1.4; c.stroke();
+    if (e.x == null) continue;
+    for (const h of e.hears) {
+      const to = LF.pos["r:" + h.recv]; if (!to) continue;
+      const fade = Math.max(0, 1 - (t - h.last) / 86400), pu = LF.hpulse.get(e.key + "|" + h.recv), hot = pu && now - pu < 2500 ? 1 - (now - pu) / 2500 : 0;
+      c.beginPath(); c.moveTo(e.x, e.y); c.quadraticCurveTo((e.x + to.x) / 2, (e.y + to.y) / 2 - 10, to.x, to.y);
+      c.strokeStyle = al(lfRepCol(h.recv), Math.min(.9, .14 + .2 * fade + .55 * hot)); c.lineWidth = 1 + hot * 1.4; c.stroke();
+    }
   }
   c.restore();
   c.save(); c.textAlign = "left";
   for (let g = 0; g < 3; g++) {
-    const y0 = g * LF.h / 3, col = P.c(g === 0 ? 0 : g === 2 ? 3 : 1);
+    const y0 = g * LF.h / 3;
     c.font = "700 11.5px Inter,system-ui,sans-serif"; c.fillStyle = P.ink; c.fillText(LF_GROUPS[g], 10, y0 + 18);
     c.font = "10.5px Inter,system-ui,sans-serif"; c.fillStyle = P.muted; c.fillText(LF.hcount[g] + " in 24 h" + (LF.hmore[g] ? " (+" + LF.hmore[g] + " not drawn)" : ""), 10, y0 + 31);
-    if (!LF.hcount[g]) { c.fillText("none heard", 14, y0 + 48); }
-    c.strokeStyle = al(col, .25); c.lineWidth = 1; c.beginPath(); c.moveTo(10, y0 + 3); c.lineTo(LF.hsw - 8, y0 + 3); c.stroke();
+    if (!LF.hcount[g]) c.fillText("none heard", 14, y0 + 48);
+    c.strokeStyle = al(P.muted, .3); c.lineWidth = 1; c.beginPath(); c.moveTo(10, y0 + 3); c.lineTo(LF.hsw - 8, y0 + 3); c.stroke();
   }
   for (const e of LF.heard) {
     if (e.x == null) continue;
-    const col = P.c(e.g === 0 ? 0 : e.g === 2 ? 3 : 1), fade = Math.max(0, 1 - (t - e.last) / 86400), pu = LF.hpulse.get(e.key), hot = pu && now - pu < 1500 ? 1 - (now - pu) / 1500 : 0;
+    const col = lfGroupCol(e.g), fade = Math.max(0, 1 - (t - e.last) / 86400);
+    let hot = 0; for (const h of e.hears) { const pu = LF.hpulse.get(e.key + "|" + h.recv); if (pu && now - pu < 1500) hot = Math.max(hot, 1 - (now - pu) / 1500); }
     c.shadowColor = col; c.shadowBlur = 3 + hot * 16; c.fillStyle = al(col, .3 + .6 * fade + .1 * hot); c.strokeStyle = col; c.lineWidth = 1.2;
     c.beginPath(); c.arc(e.x, e.y, 4 + hot * 2.5, 0, Math.PI * 2); c.fill(); c.stroke();
   }
   c.restore();
+}
+function lfHover(ev) {
+  const tip = LF.tip; if (!tip) return;
+  const r = LF.cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const e = LF.heard.find(q => q.x != null && Math.hypot(q.x - x, q.y - y) < 8);
+  if (!e) { tip.style.display = "none"; return; }
+  tip.innerHTML = `<b>${esc(e.name)}</b> · ${["repeater", "node", "room"][e.g]}<br>last heard ${lfAgo(e.last)}<br>` + (e.hears.length ? e.hears.map(h => `<span style="color:${lfRepCol(h.recv)}">●</span> ${esc((LF.rep.find(q => q.d.id === h.recv) || {}).label || h.recv.slice(0, 8))} · ${lfAgo(h.last)}${h.snr != null ? " · " + h.snr + " dB" : ""}`).join("<br>") : "<span class=\"muted\">not heard by our repeaters directly</span>");
+  tip.style.display = "block"; tip.style.left = Math.min(x + 14, LF.w - 230) + "px"; tip.style.top = (y + 40) + "px";
 }
 function lfTick(now) {
   requestAnimationFrame(lfTick);
