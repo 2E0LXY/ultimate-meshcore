@@ -134,7 +134,7 @@ async function load(){
     if(!a.ok||!b.ok)throw new Error('Public data '+(!a.ok?a.status:b.status));
     const overview=await a.json(),network=await b.json();
     state.overview=overview;state.network=network;state.lastOK=Date.now();state.error='';
-    lfIngest(overview);
+    lfIngest(overview);lfHeardIngest(network);
     document.getElementById('updated').textContent='Live · updated '+new Date().toLocaleTimeString();
     draw();
   }catch(e){
@@ -179,12 +179,13 @@ function lfLayout(o) {
   LF.cv.style.width = "100%"; const W = LF.cv.clientWidth || 900, H = Math.min(760, 360 + Math.max(0, n - 2) * 60);
   LF.dpr = devicePixelRatio || 1; LF.cv.width = W * LF.dpr; LF.cv.height = H * LF.dpr; LF.cv.style.width = W + "px"; LF.cv.style.height = H + "px";
   LF.ctx.setTransform(LF.dpr, 0, 0, LF.dpr, 0, 0); LF.w = W; LF.h = H;
-  const bx = W * 0.5, by = H * 0.5; LF.pos = {broker: {x: bx, y: by, label: "UMC MQTT broker"}};
+  const bx = W * 0.58, by = H * 0.5; LF.pos = {broker: {x: bx, y: by, label: "UMC MQTT broker"}};
   // repeaters on an arc around the left of the broker; the arc widens as more join
-  const Rx = W * 0.36, Ry = H * 0.40, span = Math.min(Math.PI * 1.1, 0.7 + n * 0.38), a0 = Math.PI - span / 2;
+  const Rx = W * 0.25, Ry = H * 0.40, span = Math.min(Math.PI * 1.1, 0.7 + n * 0.38), a0 = Math.PI - span / 2;
   LF.rep = reps.map((d, i) => { const a = n === 1 ? Math.PI : a0 + span * i / (n - 1); const p = {x: bx + Math.cos(a) * Rx, y: by + Math.sin(a) * Ry, label: name(d), d}; LF.pos["r:" + d.id] = p; return p; });
   LF.pos.dash = {x: W * 0.88, y: H * 0.32, label: "Dashboards", sub: "admin + this page"};
   LF.pos.apps = {x: W * 0.88, y: H * 0.68, label: "Apps", sub: "delivery not confirmed"};
+  lfHeardLayout();
 }
 function lfIngest(o) {
   const first = !LF.o; LF.o = o; lfLayout(o);
@@ -248,6 +249,72 @@ function lfNode(p, kind, now) {
   }
   c.restore();
 }
+
+// ---- repeaters, nodes and rooms heard in the last 24 h: dots down the left, a lane to the repeater that heard each, and a particle
+// every time one is heard again (real observations from the network feed, nothing invented).
+LF.heard = []; LF.hseen = new Map(); LF.hq = []; LF.hpulse = new Map(); LF.hinit = false; LF.hcount = [0, 0, 0]; LF.hmore = [0, 0, 0];
+const LF_GROUPS = ["Repeaters heard", "Nodes heard", "Rooms heard"], lfGroupOf = t => t === 2 ? 0 : t === 3 ? 2 : 1;
+function lfHeardLayout() {
+  if (!LF.w) return;
+  const sw = Math.max(110, LF.w * 0.2), cols = Math.max(3, Math.floor((sw - 10) / 14)), band = LF.h / 3, rows = Math.max(1, Math.floor((band - 40) / 14));
+  LF.hsw = sw; LF.hmore = [0, 0, 0]; const used = [0, 0, 0];
+  for (const e of LF.heard) {
+    const i = used[e.g]++;
+    if (i >= cols * rows) { e.x = null; LF.hmore[e.g]++; continue; }
+    e.x = 14 + (i % cols) * 14; e.y = e.g * band + 38 + Math.floor(i / cols) * 14;
+  }
+}
+function lfHeardIngest(n) {
+  if (!n || !LF.o) return;
+  const now = Date.now() / 1000, own = new Set(LF.rep.map(r => r.d.id)), best = {};
+  for (const l of n.links || []) { if (own.has(l.recv) && (!best[l.node] || l.last > best[l.node].last)) best[l.node] = l; }
+  const list = (n.nodes || []).filter(x => x.key && !own.has(x.key) && x.last && now - x.last < 86400)
+    .map(x => ({key: x.key, name: x.name || x.key.slice(0, 8), last: x.last, g: lfGroupOf(x.type), rep: best[x.key] ? best[x.key].recv : null, x: null, y: 0}))
+    .sort((a, b) => b.last - a.last);
+  const first = !LF.hinit; LF.hinit = true; let k = 0; LF.hcount = [0, 0, 0];
+  for (const e of list) {
+    LF.hcount[e.g]++;
+    const prev = LF.hseen.get(e.key), fresh = prev == null ? (first ? now - e.last < 900 : now - e.last < 180) : e.last > prev;
+    LF.hseen.set(e.key, e.last);
+    if (fresh) LF.hq.push({at: performance.now() + (first ? Math.min(9000, k++ * 350) : 0), e});
+  }
+  LF.heard = list; lfHeardLayout();
+  const st = document.getElementById("lfStat");
+  if (st) st.textContent += ` · heard in 24 h: ${LF.hcount[0]} repeaters, ${LF.hcount[1]} nodes, ${LF.hcount[2]} rooms`;
+}
+function lfHeardFire(e) {
+  const to = e.rep && LF.pos["r:" + e.rep], col = lfP().c(e.g === 0 ? 0 : e.g === 2 ? 3 : 1);
+  LF.hpulse.set(e.key, performance.now());
+  if (!to || e.x == null || LF.reduced) return;
+  lfSpawn({x: e.x, y: e.y, label: "h:" + e.key}, to, col, 2.4, -10, () => lfRipple(to, col, false));
+}
+function lfHeardDraw(c, now) {
+  const P = lfP(), t = Date.now() / 1000;
+  while (LF.hq.length && LF.hq[0].at <= now) lfHeardFire(LF.hq.shift().e);
+  c.save(); c.setLineDash([3, 7]); c.lineDashOffset = -(now / 60) % 10;
+  for (const e of LF.heard) {
+    const to = e.rep && LF.pos["r:" + e.rep]; if (!to || e.x == null) continue;
+    const fade = Math.max(0, 1 - (t - e.last) / 86400), pu = LF.hpulse.get(e.key), hot = pu && now - pu < 2500 ? 1 - (now - pu) / 2500 : 0;
+    c.beginPath(); c.moveTo(e.x, e.y); c.quadraticCurveTo((e.x + to.x) / 2, (e.y + to.y) / 2 - 10, to.x, to.y);
+    c.strokeStyle = al(P.c(e.g === 0 ? 0 : e.g === 2 ? 3 : 1), Math.min(.9, .16 + .22 * fade + .55 * hot)); c.lineWidth = 1 + hot * 1.4; c.stroke();
+  }
+  c.restore();
+  c.save(); c.textAlign = "left";
+  for (let g = 0; g < 3; g++) {
+    const y0 = g * LF.h / 3, col = P.c(g === 0 ? 0 : g === 2 ? 3 : 1);
+    c.font = "700 11.5px Inter,system-ui,sans-serif"; c.fillStyle = P.ink; c.fillText(LF_GROUPS[g], 10, y0 + 18);
+    c.font = "10.5px Inter,system-ui,sans-serif"; c.fillStyle = P.muted; c.fillText(LF.hcount[g] + " in 24 h" + (LF.hmore[g] ? " (+" + LF.hmore[g] + " not drawn)" : ""), 10, y0 + 31);
+    if (!LF.hcount[g]) { c.fillText("none heard", 14, y0 + 48); }
+    c.strokeStyle = al(col, .25); c.lineWidth = 1; c.beginPath(); c.moveTo(10, y0 + 3); c.lineTo(LF.hsw - 8, y0 + 3); c.stroke();
+  }
+  for (const e of LF.heard) {
+    if (e.x == null) continue;
+    const col = P.c(e.g === 0 ? 0 : e.g === 2 ? 3 : 1), fade = Math.max(0, 1 - (t - e.last) / 86400), pu = LF.hpulse.get(e.key), hot = pu && now - pu < 1500 ? 1 - (now - pu) / 1500 : 0;
+    c.shadowColor = col; c.shadowBlur = 3 + hot * 16; c.fillStyle = al(col, .3 + .6 * fade + .1 * hot); c.strokeStyle = col; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(e.x, e.y, 4 + hot * 2.5, 0, Math.PI * 2); c.fill(); c.stroke();
+  }
+  c.restore();
+}
 function lfTick(now) {
   requestAnimationFrame(lfTick);
   if (!LF.cv || !LF.cv.isConnected || !LF.o) return;
@@ -274,6 +341,7 @@ function lfTick(now) {
     c.restore();
   }
   LF.parts = keep;
+  lfHeardDraw(c, now);
   for (const r of LF.rep) lfNode(r, "rep", now);
   lfNode(LF.pos.broker, "broker", now); lfNode(LF.pos.dash, "out", now); lfNode(LF.pos.apps, "out", now);
 }
