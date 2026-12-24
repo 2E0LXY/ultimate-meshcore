@@ -768,7 +768,7 @@ class Batch2(unittest.TestCase):
     def test_mesh_issues_are_listed_in_diagnostics(self):
         now = time.time(); n = {"key": "CC" * 32, "name": "Quiet", "type": 2, "lat": None, "lon": None, "first": 0, "last": now - 3 * 86400, "adverts": 1}
         dash.NODES[n["key"]] = n
-        d = dash.device("DD" * 32, "LBA"); d["last"] = now; d["name"] = "Tired"; d["stats"] = {"battery_mv": 3300}; d["bridge"] = {"heard": 100, "dropped": 30, "passed": 70}
+        d = dash.device("DD" * 32, "LBA"); d["last"] = now; d["name"] = "Tired"; d["stats"] = {"battery_mv": 3300}; d["bridge"] = {"heard": 100, "dropped": 30, "passed": 70}; dash.BRIDGE_HIST.clear(); dash.bridge_note(d["id"], now, 100, 30)
         sysinfo = {"services": {}, "clock": None, "disk_total": 100, "disk_free": 50, "swap_total": 0, "swap_free": 0, "mem_total": 1, "mem_avail": 1, "load": [0, 0, 0], "cores": 1, "uptime": 1, "temp": None, "cert_days": None}
         dash.NODES[d["id"]] = dict(n, key=d["id"], name="Managed", last=now - 2 * 86400)
         diagnostics = dash.diagnostics(sysinfo, [], None)
@@ -777,7 +777,18 @@ class Batch2(unittest.TestCase):
         self.assertEqual([{"name": "Quiet", "last": n["last"]}], dash.quiet_mesh_nodes(now))
         titles = [x["title"] for x in diagnostics]
         self.assertIn("1 mesh node quiet for over a day", titles); self.assertIn("Low battery: Tired", titles); self.assertIn("Bridge holding back packets: Tired", titles)
-        self.assertNotIn("Stale: Quiet", titles)
+        self.assertNotIn("Stale: Quiet", titles); self.assertEqual("ok", quiet["level"])
+
+    def test_old_bridge_drops_do_not_warn(self):
+        now = time.time(); d = dash.device("DD" * 32, "LBA"); d["bridge"] = {"heard": 39732, "dropped": 4126, "passed": 35606}
+        dash.BRIDGE_HIST.clear(); dash.bridge_note(d["id"], now - 3700, 100, 90); dash.bridge_note(d["id"], now, 50, 0)
+        self.assertEqual((50, 0), dash.bridge_recent(d["id"], now))
+
+    def test_two_byte_clash_warns_only_when_one_is_ours(self):
+        now = time.time()
+        for k in ("D5FE" + "11" * 30, "D5FE" + "22" * 30): dash.NODES[k] = {"key": k, "name": k[4:6], "type": 2, "last": now}
+        def level(): return next(x["level"] for x in dash.extra_diagnostics(now) if "2 byte" in x["title"])
+        self.assertEqual("ok", level()); dash.device("D5FE" + "11" * 30, "LBA"); self.assertEqual("warn", level())
 
     def test_prometheus_text_has_the_numbers_and_the_names(self):
         d = dash.device("EE" * 32, "LBA"); d["last"] = time.time(); d["name"] = "TINGLEY"; d["pm"] = 2.5
@@ -1672,7 +1683,7 @@ class TxAdvice(unittest.TestCase):
 class Watchtower(unittest.TestCase):
     def test_view_has_all_four_parts_and_survives_empty_data(self):
         dash.db_init(); dash.DEV.clear(); dash.NODES.clear(); v = dash.watchtower_view(); self.assertEqual({"now", "snr", "drift", "hops", "tx", "tx_label"}, set(v)); json.dumps(v)
-        self.assertEqual("2.44", dash.VERSION)
+        self.assertEqual("2.45", dash.VERSION)
     def test_advert_parse_still_reports_what_it_did(self):
         k, pkt = make_advert(ts=1); i = dash.parse_packet(pkt); self.assertEqual((k, "Hill"), (i["fkey"], i["name"])); self.assertEqual(2, i["atype"])
 
