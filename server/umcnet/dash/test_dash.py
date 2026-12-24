@@ -788,7 +788,7 @@ class Batch2(unittest.TestCase):
         now = time.time()
         for k in ("D5FE" + "11" * 30, "D5FE" + "22" * 30): dash.NODES[k] = {"key": k, "name": k[4:6], "type": 2, "last": now}
         def level(): return next(x["level"] for x in dash.extra_diagnostics(now) if "2 byte" in x["title"])
-        self.assertEqual("ok", level()); dash.device("D5FE" + "11" * 30, "LBA"); self.assertEqual("warn", level())
+        self.assertEqual("ok", level()); dash.device("D5FE" + "11" * 30, "LBA"); self.assertEqual("warn", level()); dash.NODES.clear(); dash.DEV.clear()
 
     def test_prometheus_text_has_the_numbers_and_the_names(self):
         d = dash.device("EE" * 32, "LBA"); d["last"] = time.time(); d["name"] = "TINGLEY"; d["pm"] = 2.5
