@@ -47,15 +47,15 @@ jobs:
         working-directory: server/umcnet/dash
         run: |
           python -m pip install --quiet pyflakes
-          python -m pyflakes umcnet_dash.py umcnet_msgs.py umcnet_enrol.py umcnet_admin.py test_dash.py
-          python -m unittest test_dash
+          python -m pyflakes umcnet_*.py test_*.py
+          python -m unittest test_dash test_ext test_rf test_auto test_insight test_mtastic
 
       - name: Package dashboard
         if: steps.exists.outputs.skip == 'false'
         run: |
           mkdir -p dist
           tar -czf "dist/umcnet-dash-${{ steps.ver.outputs.version }}.tar.gz" -C server/umcnet/dash \
-            umcnet_dash.py umcnet_msgs.py umcnet_enrol.py umcnet_admin.py dash.html public.html \
+            umcnet_dash.py umcnet_msgs.py umcnet_enrol.py umcnet_admin.py umcnet_ext.py umcnet_rf.py umcnet_auto.py umcnet_insight.py umcnet_mtastic.py dash.html public.html \
             install-dash.sh install-ntfy.sh umcnet-dash.service umcnet-admin.service
 
       - name: Publish release

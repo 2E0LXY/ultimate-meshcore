@@ -99,7 +99,8 @@ body{margin:0;background:var(--page);color:var(--ink);font:.875rem/1.45 system-u
 .helppop{position:absolute;z-index:999;width:min(380px,92vw);max-height:70vh;overflow:auto;padding:12px 14px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--accent);color:var(--ink);box-shadow:0 12px 36px var(--shade);font-size:0.8125rem;line-height:1.45}
 .helppop h4{margin:10px 0 4px;font-size:0.6875rem;letter-spacing:.06em;text-transform:uppercase;color:var(--link)}.helppop h4:first-child{margin-top:0}.helppop p,.helppop li{margin:2px 0 9px}.helppop p:last-child{margin-bottom:0}.helppop ol{margin:0;padding-left:18px}.helppop .see{color:var(--muted)}.helppop b{color:var(--ink)}
 .dash2 .tool.danger{border-color:var(--bad);color:var(--bad)}.dash2 .tool.danger:hover{background:var(--bad);color:var(--accent-ink)}
-.dash2 select,.dash2 input[type=text],.dash2 input:not([type]),.dash2 input[type=password],.dash2 textarea{background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 8px}
+.dash2 input[type=text],.dash2 input[type=password],.dash2 input[type=number],.dash2 textarea{box-sizing:border-box;max-width:100%}
+.dash2 select,.dash2 input[type=number],.dash2 input[type=time],.dash2 input[type=text],.dash2 input:not([type]),.dash2 input[type=password],.dash2 textarea{background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 8px}
 .dash2 code{background:var(--chip);border:1px solid var(--border);border-radius:6px;padding:1px 6px;font-size:0.75rem;color:var(--ink)}
 .dash2 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dash2{accent-color:var(--accent)}
@@ -226,7 +227,7 @@ html[data-text="large"] .dash2 .k b{font-size:1.5rem}
 const D = {uid: 0};
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const S = {o: null, hist: {}, range: 3600, tab: "overview", ev: [], evKind: "", logq: "", pq: "", t: 0, err: "", lastFetched: 0, sel: "", vals: {}, log: [], audit: [], setup: "", created: null, msg: "", busy: false};
-const TABS = [["overview", "Overview"], ["network", "Network"], ["messages", "Messages"], ["repeaters", "Repeaters"], ["sensors", "Sensors"], ["control", "Control"], ["clients", "Clients"], ["accounts", "Accounts"], ["traffic", "Traffic"], ["diagnostics", "Diagnostics"], ["broker", "Broker"], ["system", "System"], ["log", "Log"], ["users", "Users"], ["settings", "Settings"]];
+const TABS = [["overview", "Overview"], ["network", "Network"], ["messages", "Messages"], ["repeaters", "Repeaters"], ["sensors", "Sensors"], ["insight", "Insight"], ["planning", "Planning"], ["meshtastic", "Meshtastic"], ["control", "Control"], ["automations", "Automations"], ["clients", "Clients"], ["accounts", "Accounts"], ["traffic", "Traffic"], ["diagnostics", "Diagnostics"], ["broker", "Broker"], ["system", "System"], ["log", "Log"], ["users", "Users"], ["settings", "Settings"]];
 const NAV_GROUP = {overview: "Monitor", control: "Operate", diagnostics: "Server"};
 const bytes = n => n == null ? "—" : n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : n >= 1e3 ? (n / 1e3).toFixed(1) + " kB" : Math.round(n) + " B";
 const dur = s => { s = Math.round(s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
@@ -331,6 +332,15 @@ D.flow = (f) => {
 
 
 const HELP = {
+  health: {what: "One score per repeater, from 0 to 100, with the reasons.", steps: ["Look at the lowest score first and read **Why**.", "**Readings known** says how much the repeater reports. A low figure means the score rests on little.", "**Channel** shows how much of the time the radio channel is in use at that repeater."], why: "It puts battery, noise, clock, restarts and airtime in one place, so a repeater that is getting worse stands out."},
+  weakpoints: {what: "Nodes that hold parts of the network together on their own.", steps: ["Each line is a node; **Cut off** is how many others would lose their only direct path without it.", "Use **Planning** to find a site that gives them a second path."], why: "Only direct radio links that were really received are used, not paths guessed from packets."},
+  favourites: {what: "Nodes you want to keep an eye on, and your own names for them.", steps: ["Choose a node, type a name or tick **favourite**, then **Save**.", "**Automations** can alert you when a favourite has not been heard."], why: "The names stay on this dashboard; the node itself is not changed."},
+  planning: {what: "Works out radio links and coverage from the height of the ground.", steps: ["Choose what to work out, then pick a node or a point on the map.", "Set the antenna height above ground: it matters more than power.", "Press **Work it out**. **Save as PDF** keeps the result."], why: "Buildings and trees are not known, so treat the result as the best case and test on site."},
+  meshtastic: {what: "Nodes and channel messages of a Meshtastic network, beside your MeshCore one.", steps: ["The administrator sets a broker, a topic root and the channels.", "Choose a channel to read only its messages."], why: "The two systems cannot hear each other by radio, so this reads Meshtastic through its MQTT broker."},
+  mtcfg: {what: "Which Meshtastic broker to read, and whether to copy messages across.", steps: ["Fill in the broker and one channel, tick **Connect**, then **Save**.", "The bridge is separate. Start with one direction and one quiet channel."], why: "Bridged messages use airtime on both networks, so they are limited and marked."},
+  automations: {what: "Messages the dashboard sends by itself: at set times, or as an answer.", steps: ["Add a rule and use **Preview** to see the text.", "Tick **Allow automatic messages** when the rules are right.", "**Sent lately** shows what went out."], why: "Each one uses shared airtime, so there are limits an hour and for each person."},
+  notify: {what: "Sends alerts to Telegram or by e-mail as well as the address in Settings.", steps: ["Tick a way, fill it in, **Save**, then **Send a test**.", "**Send alerts** in Settings must be on."], why: "Stored passwords are never shown again; leave the box empty to keep one."},
+  watch: {what: "More things that can raise an alert.", steps: ["Tick what matters and set the limits, then **Save**."], why: "Each alert is sent once when it starts and once when it is over."},
   overview: {what: "The front page: how the network is doing right now.", steps: ["Look at the four numbers at the top: repeaters online, packets seen, nodes known and the broker link.", "A green **all fine** in the header means there are no problems. Tap it (or open **Diagnostics**) to see what is wrong.", "Press **Refresh** in the header to update everything straight away; the page also refreshes every few seconds.", "Use the **Live data flow** to see packets moving: repeaters on the left, the broker in the middle, dashboards and apps on the right."], why: "A quick look here tells you whether the mesh needs attention before you dig into any tab.", see: "Diagnostics (the problems), Repeaters (each one), Network (the map)."},
   network: {what: "The map of which repeaters hear which, with hops and signal.", steps: ["Use the **hours** box to choose how far back to show nodes.", "Tick the **direct**, **1 hop** and other boxes to show only some links.", "Click any dot to see its details; **Fit the map** zooms to everything."], why: "It shows gaps in coverage and where a new repeater would help.", see: "Traffic (the route of each packet), Repeaters (the list)."},
   messages: {what: "Everything your repeaters hear in the channels, and what you send.", steps: ["Pick a **channel** or **region** in the first boxes to narrow the list; type in **search** to find words.", "To send: choose the **channel** and **region** in the Send row, type your message (130 characters at most) and press **Send**.", "To reply, press **Reply** under a message: the channel, region and sender fill in for you.", "The **Theme** row above the list changes how the chat looks; your choice is kept in this browser.", "Channels are set up in **Settings** under **Messaging**."], why: "You can read and answer everything your repeaters hear, and each message shows which repeaters heard it.", see: "Settings (Messaging, to add channels), Traffic (every packet, not just messages)."},
@@ -1034,6 +1044,236 @@ function vUsers(o) {
       <label>Sends messages as <input id="uSender" value="${esc(e.sender || "")}" placeholder="their callsign"></label>
       <div class="row"><button class="tool" data-act="usave">Save</button> <button class="tool" data-act="unew">New</button><span class="tr" id="uMsg"></span></div></div>`, "useradd", "s5")}</div>`;
 }
+// ---- 2.44: Insight, Planning, Meshtastic, Automations. These pages hold forms and maps, so draw() builds them once and xTick() refreshes only the live parts.
+const X_TABS = ["insight", "planning", "meshtastic", "automations"];
+const X = {t: 0, prefs: {}, plan: {mode: "link", a: null, b: null, site: null, area: [], opts: {}, radius: 15, busy: false, map: null, layer: null}, mt: {chan: "", d: null}, rules: null, cfg: null, edit: null};
+const xCol = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const xRgb = v => { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.fillStyle = xCol(v); g.fillRect(0, 0, 1, 1); return g.getImageData(0, 0, 1, 1).data; };
+const xHM = t => new Date(t * 1000).toLocaleString("en-GB", {day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"});
+const xErr = e => `<div class="empty">Could not load this: ${esc(e.message || e)}</div>`;
+const xSay = (id, t, ok = true) => { const el = $("#" + id); if (el) { el.textContent = t || ""; el.style.color = ok ? "var(--muted)" : "var(--bad)"; } };
+async function xPost(u, body) { const r = await fetch(u, {method: "POST", headers: {"Content-Type": "application/json", "X-UMC-Dash": "1"}, body: JSON.stringify(body), signal: AbortSignal.timeout(90000)}); return r; }
+async function xJson(u, body) { try { const r = await xPost(u, body); return await r.json(); } catch (e) { return {ok: false, error: e.name === "TimeoutError" ? "no answer in time" : e.message}; } }
+async function xSave(u, body, name) {
+  const r = await xPost(u, body); if (!(r.headers.get("Content-Type") || "").startsWith("application/pdf")) { let e = "failed"; try { e = (await r.json()).error || e; } catch {} throw new Error(e); }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function xOpen(tab) { X.t = 0; if (tab === "planning") planOpen(); if (tab === "automations") autoLoad(); xTick(); }
+function xTick() {
+  const gap = S.tab === "meshtastic" ? 5000 : 60000; if (Date.now() - X.t < gap) return; X.t = Date.now();
+  if (S.tab === "insight") insLoad(); if (S.tab === "meshtastic") mtLoad(); if (S.tab === "automations" && !X.edit) rulesLoad();
+}
+// ---- map layers, shared by the Network and Planning maps
+function mapLayers(map) {
+  const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const base = {"Street": L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 18, attribution: "© OpenStreetMap contributors"}),
+    "Topographic": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {maxZoom: 17, attribution: "© OpenStreetMap contributors, SRTM, OpenTopoMap (CC-BY-SA)"}),
+    "Satellite": L.tileLayer(esri + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom: 18, attribution: "Imagery © Esri and its suppliers"})};
+  const shade = L.tileLayer(esri + "Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16, opacity: .45, attribution: "Hillshade © Esri"});
+  let pick = "Street"; try { pick = localStorage.getItem("umc-map") || pick; } catch {}
+  (base[pick] || base.Street).addTo(map); L.control.layers(base, {"Hill shading": shade}, {position: "topright"}).addTo(map);
+  map.on("baselayerchange", e => { try { localStorage.setItem("umc-map", e.name); } catch {} });
+}
+// ---- Insight
+function vInsight(o) {
+  return `<div class="panels">${panel("Repeater health", "a score from what each repeater reports; missing readings lower the confidence, not the score", `<div id="inHealth"><div class="empty">Working it out…</div></div>`, "health")}
+    ${panel("Weak points", "nodes whose loss would cut others off, from direct radio links only", `<div id="inWeak"></div>`, "weakpoints", "s6")}
+    ${panel("Busiest go-betweens", "share of the shortest paths that run through each node", `<div id="inLoad"></div>`, "", "s6")}
+    ${panel("Favourites and your own names", "shown in alerts, reports and lists on this dashboard; nothing is sent to the radio", `<div class="row" id="inPrefCtl" style="gap:8px;flex-wrap:wrap"></div><div id="inPrefs" style="margin-top:8px"></div>`, "favourites")}
+    ${panel("Reports and downloads", "", `<div class="row" style="gap:8px;flex-wrap:wrap"><a class="tool" href="/api/ext/report.pdf">Mesh report (PDF)</a>${isAdm(o) ? `<a class="tool" href="/api/ext/nodes.csv">Nodes (CSV)</a><a class="tool" href="/api/ext/traffic.csv">Traffic, 30 days (CSV)</a><a class="tool" href="/api/ext/packets.csv">Recent packets (CSV)</a><a class="tool" href="/api/ext/messages.csv">Messages (CSV)</a><a class="tool" href="/api/ext/backup">Latest database backup</a><a class="tool" href="/api/ext/diagnostics.zip">Diagnostics (ZIP)</a>` : ""}</div><div class="tr" style="margin-top:8px">The diagnostics file leaves out message text, positions, addresses, keys and passwords.</div>`, "")}</div>`;
+}
+const GRADE = {good: "var(--ok)", fair: "var(--warn)", poor: "var(--bad)", unknown: "var(--muted)"};
+async function insLoad() {
+  try {
+    const [d, p] = await Promise.all([jget("/api/ext/insight"), jget("/api/ext/prefs")]); X.prefs = p; if (S.tab !== "insight" || !$("#inHealth")) return;
+    $("#inHealth").innerHTML = table(["Repeater", "Health", "Why", "Channel", "Direct neighbours"], d.repeaters.map(r => { const h = r.health, c = r.congestion;
+      return `<tr><td><b>${esc(r.name)}</b><div class="tr">${esc(r.firmware || "")}</div></td><td><b style="color:${GRADE[h.grade] || "inherit"}">${h.score == null ? "—" : h.score}</b> ${esc(h.grade)}<div class="tr">${h.confidence}% of readings known</div></td><td style="white-space:normal">${(h.reasons || []).map(x => `<div>${esc(x.text)} <span class="tr">${x.points > 0 ? "−" + x.points : x.points || ""}</span></div>`).join("") || "Nothing against it"}</td><td>${c ? `${esc(c.level)}<div class="tr">average ${D.fmt(c.avg)}%, peak ${D.fmt(c.peak)}%</div>` : "—"}</td><td>${r.neighbours}</td></tr>`; }), "No repeater has reported yet.");
+    $("#inWeak").innerHTML = `<div class="tr" style="margin-bottom:8px">${d.nodes} nodes, ${d.links} direct links, ${d.parts.length} separate group${d.parts.length === 1 ? "" : "s"}, ${d.isolated} heard only through others.</div>` + table(["If this is lost", "Cut off", "Who"], d.single_points.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.cuts_off}</td><td style="white-space:normal">${esc((x.names || []).join(", "))}</td></tr>`), "No single node would cut others off.");
+    $("#inLoad").innerHTML = table(["Node", "Share"], d.load.map(x => `<tr><td>${esc(x.name)}</td><td>${(x.share * (x.share <= 1 ? 100 : 1)).toFixed(0)}%</td></tr>`), "Not enough links yet.");
+    prefDraw();
+  } catch (e) { if ($("#inHealth")) $("#inHealth").innerHTML = xErr(e); }
+}
+async function prefDraw() {
+  if (!S.net) { try { S.net = await jget("/api/network?hours=" + S.nf.hours); } catch {} }
+  const nodes = ((S.net && S.net.nodes) || []).slice().sort((a, b) => a.name.localeCompare(b.name)), nm = k => (nodes.find(n => n.key === k) || {}).name || k.slice(0, 8);
+  const ctl = $("#inPrefCtl"); if (!ctl) return;
+  if (isAdm(S.o) && !ctl.dataset.built) { ctl.dataset.built = "1"; ctl.innerHTML = `<label>Node <select id="pfNode"><option value="">choose a node</option>${nodes.map(n => `<option value="${esc(n.key)}">${esc(n.name)}</option>`).join("")}</select></label><label>Your name for it <input id="pfAlias" type="text" maxlength="40"></label><label><input id="pfFav" type="checkbox"> favourite</label><button class="tool" data-x="prefsave">Save</button><span id="pfMsg" role="status"></span>`; }
+  $("#inPrefs").innerHTML = table(["", "Node", "Your name"], Object.entries(X.prefs).map(([k, p]) => `<tr><td>${p.fav ? "★" : ""}</td><td>${esc(nm(k))}</td><td>${esc(p.alias)}</td></tr>`), "None yet.");
+}
+// ---- Planning
+const PLAN_F = [["freq_mhz", "Frequency (MHz)", 869.431, "0.001"], ["tx_dbm", "Transmit power (dBm)", 22, "1"], ["gain_a", "Antenna gain, first end (dBi)", 2, "0.1"], ["gain_b", "Antenna gain, far end (dBi)", 2, "0.1"], ["loss_db", "Cable loss, each end (dB)", 1, "0.1"], ["sf", "Spreading factor", 8, "1"], ["bw_khz", "Bandwidth (kHz)", 62.5, "0.1"]];
+const planReps = () => ((S.net && S.net.nodes) || []).filter(n => n.lat != null).sort((a, b) => (!!b.info - !!a.info) || a.name.localeCompare(b.name));
+function vPlanning(o) {
+  const P = X.plan, dev = (o.devices || []).find(d => /^\d/.test(d.radio || "")), rf = dev ? dev.radio.split(",").map(Number) : [];
+  if (!P.set) { P.set = 1; PLAN_F.forEach(f => P.opts[f[0]] = f[2]); if (rf.length >= 3 && rf.every(isFinite)) { P.opts.freq_mhz = rf[0]; P.opts.bw_khz = rf[1]; P.opts.sf = rf[2]; } }
+  const pt = (k, label) => `<div style="margin:6px 0"><label><b>${label}</b> <select data-xp="${k}" id="pl_${k}"></select></label> <button class="tool" data-x="pick" data-k="${k}">Pick on the map</button> <label class="tr">height above ground (m) <input id="ph_${k}" type="number" min="0.5" max="200" step="0.5" value="${P[k] ? P[k].h : k === "b" ? 2 : 8}" style="width:72px"></label> <span class="tr" id="pp_${k}"></span></div>`;
+  return `<div class="panels">${panel("Radio planning", "from terrain height only: buildings and trees are not included, so real results are usually worse", `<div class="row" role="group" aria-label="What to work out" style="gap:6px;flex-wrap:wrap">${[["link", "Link between two points"], ["coverage", "Coverage of a site"], ["sites", "Find the best site"]].map(([k, l]) => `<button class="tool" data-x="mode" data-k="${k}" aria-pressed="${P.mode === k}" ${P.mode === k ? `style="background:var(--accent);color:var(--accent-ink)"` : ""}>${l}</button>`).join("")}</div>
+    <div style="margin-top:8px">${P.mode === "link" ? pt("a", "From") + pt("b", "To") : P.mode === "coverage" ? pt("site", "Site") + `<label>Radius (km) <input id="plRad" type="number" min="1" max="60" value="${P.radius}" style="width:72px"></label>` : `<div class="tr">Press Draw, then tap the corners of the area on the map (3 to 50, up to 2,500 km²). Hills in it are compared, with links to your own repeaters.</div><div class="row" style="gap:6px;margin-top:6px"><button class="tool" data-x="pick" data-k="area">Draw the area</button><button class="tool" data-x="areaclear">Clear it</button><span class="tr" id="pp_area"></span></div><label class="tr">height of the new antenna above ground (m) <input id="ph_new" type="number" min="0.5" max="200" step="0.5" value="${P.opts.h || 8}" style="width:72px"></label>`}</div>
+    <details style="margin-top:8px"><summary>Radio settings</summary><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px">${PLAN_F.map(f => `<label class="tr">${f[1]}<br><input type="number" step="${f[3]}" id="po_${f[0]}" value="${P.opts[f[0]]}" style="width:110px"></label>`).join("")}</div></details>
+    <div class="row" style="gap:8px;margin-top:10px"><button class="tool" data-x="run" id="plRun" style="background:var(--accent);color:var(--accent-ink);padding:8px 18px">Work it out</button><button class="tool" data-x="pdf" id="plPdf" hidden>Save as PDF</button><span id="plMsg" role="status" class="tr"></span></div>
+    <div id="planmap" style="height:460px;border-radius:10px;overflow:hidden;background:var(--surface2);margin-top:10px"></div><div id="plOut" style="margin-top:12px"></div>`, "planning")}</div>`;
+}
+async function planOpen() {
+  const P = X.plan; P.map = null; P.pick = null;
+  try {
+    if (!S.net) S.net = await jget("/api/network?hours=" + S.nf.hours);
+    ["a", "b", "site"].forEach(k => { const s = $("#pl_" + k); if (s) s.innerHTML = `<option value="">${P[k] ? "point on the map" : "choose a node"}</option>` + planReps().map(n => `<option value="${esc(n.key)}" ${P[k] && P[k].key === n.key ? "selected" : ""}>${esc(n.name)}${n.info ? " (ours)" : ""}</option>`).join(""); });
+    await loadLeaflet(); if (S.tab !== "planning" || !$("#planmap") || P.map) return;
+    P.map = L.map("planmap"); mapLayers(P.map); P.layer = L.layerGroup().addTo(P.map); P.res = L.layerGroup().addTo(P.map);
+    const own = planReps().filter(n => n.info); P.map.setView(own.length ? [own[0].lat, own[0].lon] : [53.7, -1.55], 10);
+    P.map.on("click", e => { const k = P.pick, at = {lat: +e.latlng.lat.toFixed(6), lon: +e.latlng.wrap().lng.toFixed(6)}; if (!k) return;
+      if (k === "area") { if (P.area.length < 50) P.area.push([at.lat, at.lon]); } else { P[k] = {...at, h: +($("#ph_" + k) || {}).value || 8, name: "Point"}; P.pick = null; const s = $("#pl_" + k); if (s) { s.options[0].textContent = "point on the map"; s.value = ""; } } planDraw(); });
+    planDraw(); if (P.last && P.last.op === P.mode) planShow();
+  } catch (e) { xSay("plMsg", e.message, false); }
+}
+function planDraw() {
+  const P = X.plan; if (!P.map) return; P.layer.clearLayers(); P.map.getContainer().style.cursor = P.pick ? "crosshair" : "";
+  planReps().filter(n => n.info).forEach(n => L.circleMarker([n.lat, n.lon], {radius: 5, color: xCol("--warn"), fillColor: xCol("--ok"), fillOpacity: 1, weight: 2}).bindTooltip(esc(n.name)).addTo(P.layer));
+  const show = P.mode === "link" ? ["a", "b"] : P.mode === "coverage" ? ["site"] : [];
+  show.forEach(k => { if (P[k]) L.circleMarker([P[k].lat, P[k].lon], {radius: 8, color: xCol("--accent"), weight: 3}).bindTooltip(k === "a" ? "From" : k === "b" ? "To" : "Site", {permanent: true}).addTo(P.layer); if ($("#pp_" + k)) $("#pp_" + k).textContent = P[k] ? `${P[k].lat.toFixed(5)}, ${P[k].lon.toFixed(5)}` : P.pick === k ? "tap the map" : ""; });
+  if (P.mode === "link" && P.a && P.b) L.polyline([[P.a.lat, P.a.lon], [P.b.lat, P.b.lon]], {color: xCol("--accent"), weight: 2, dashArray: "6 5"}).addTo(P.layer);
+  if (P.mode === "sites") { if (P.area.length) L.polygon(P.area, {color: xCol("--accent"), weight: 2, fillOpacity: .08}).addTo(P.layer); xSay("pp_area", P.area.length + " corner" + (P.area.length === 1 ? "" : "s") + (P.pick === "area" ? ", tap the map to add more" : "")); }
+}
+function planBody() {
+  const P = X.plan, bad = m => { throw new Error(m); };
+  PLAN_F.forEach(f => { const v = $("#po_" + f[0]).value; if (v === "" || !isFinite(+v)) bad(f[1] + ": enter a number"); P.opts[f[0]] = +v; });
+  const at = k => { if (!P[k]) bad("choose " + (k === "site" ? "a site" : "both points") + " first"); P[k].h = +$("#ph_" + k).value; return {lat: P[k].lat, lon: P[k].lon, h: P[k].h, name: P[k].name}; };
+  if (P.mode === "link") return {a: at("a"), b: at("b"), opts: P.opts};
+  if (P.mode === "coverage") { P.radius = +$("#plRad").value; return {site: at("site"), radius_km: P.radius, opts: P.opts}; }
+  if (P.area.length < 3) bad("draw an area with at least three corners"); P.opts.h = +$("#ph_new").value; return {area: P.area, opts: P.opts};
+}
+async function planRun(pdf) {
+  const P = X.plan; if (P.busy) return; let body; try { body = pdf ? P.last.body : planBody(); } catch (e) { return xSay("plMsg", e.message, false); }
+  P.busy = true; $("#plRun").disabled = true; P.pick = null; planDraw(); xSay("plMsg", pdf ? "Making the PDF…" : "Working it out. The first time in a new area fetches the terrain, which can take half a minute.");
+  try {
+    const op = pdf ? P.last.op : P.mode;
+    if (pdf) { await xSave("/api/rf/" + op, {...body, pdf: true}, `umc-${op}.pdf`); xSay("plMsg", ""); }
+    else { const r = await xJson("/api/rf/" + op, body); if (!r.ok) throw new Error(r.error || "failed"); P.last = {op, body: JSON.parse(JSON.stringify(body)), r}; xSay("plMsg", `Done in ${r.secs} s`); planShow(); }
+  } catch (e) { xSay("plMsg", e.message, false); }
+  P.busy = false; if ($("#plRun")) $("#plRun").disabled = false;
+}
+const VCOL = {good: "var(--ok)", marginal: "var(--warn)", obstructed: "var(--bad)", "out of range": "var(--bad)"};
+function planShow() {
+  const P = X.plan, {op, r, body} = P.last, out = $("#plOut"); if (!out || !P.map) return; P.res.clearLayers(); $("#plPdf").hidden = false;
+  if (op === "link") {
+    const W = 720, H = 240, pr = r.profile, lo = Math.min(...pr.map(p => p[1])) - 10, hi = Math.max(...pr.map(p => Math.max(p[1], p[2] + p[3]))) + 10, Xx = k => 44 + k / (r.km || 1) * (W - 56), Y = v => 10 + (hi - v) / (hi - lo) * (H - 38);
+    const ln = f => pr.map((p, i) => (i ? "L" : "M") + Xx(p[0]).toFixed(1) + " " + Y(f(p)).toFixed(1)).join(" ");
+    out.innerHTML = `<div style="font-size:1.0625rem"><b style="color:${VCOL[r.verdict] || "inherit"}">${esc(r.verdict[0].toUpperCase() + r.verdict.slice(1))}</b>. ${esc(r.why)}</div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Terrain between the two points" style="width:100%;margin-top:8px"><path d="${ln(p => p[2] - p[3])} ${pr.slice().reverse().map(p => "L" + Xx(p[0]).toFixed(1) + " " + Y(p[2] + p[3]).toFixed(1)).join(" ")}Z" fill="var(--s2)" opacity=".18"/><path d="${ln(p => p[1])} L${Xx(r.km)} ${H - 28} L${Xx(0)} ${H - 28}Z" fill="var(--s3)" opacity=".55"/><path d="${ln(p => p[2])}" stroke="var(--s2)" stroke-width="2" fill="none"/>
+      ${[0, .5, 1].map(f => `<text x="${Xx(r.km * f)}" y="${H - 10}" class="ax" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}">${(r.km * f).toFixed(1)} km</text>`).join("")}${[lo + 10, hi - 10].map(v => `<text x="40" y="${Y(v) + 3}" class="ax" text-anchor="end">${v.toFixed(0)} m</text>`).join("")}</svg>
+      <div class="tr">Filled: the ground, with the curve of the earth. Line: line of sight. Band: the first Fresnel zone.</div>` + table(["Distance", "Bearing", "Free space loss", "Terrain loss", "Expected signal", "Needed", "Margin", "Worst Fresnel clearance"], [`<tr><td>${r.km.toFixed(2)} km</td><td>${r.bearing.toFixed(0)}° / ${r.back_bearing.toFixed(0)}°</td><td>${r.fspl_db.toFixed(1)} dB</td><td>${r.diff_db.toFixed(1)} dB</td><td>${r.rx_dbm.toFixed(0)} dBm</td><td>${r.sens_dbm.toFixed(0)} dBm</td><td><b>${r.margin_db.toFixed(1)} dB</b></td><td>${r.clear_pct.toFixed(0)}% at ${r.worst_km.toFixed(1)} km</td></tr>`]);
+    P.map.fitBounds([[body.a.lat, body.a.lon], [body.b.lat, body.b.lon]], {padding: [40, 40]});
+  } else if (op === "coverage") {
+    const c = document.createElement("canvas"); c.width = r.w; c.height = r.h; const g = c.getContext("2d"), im = g.createImageData(r.w, r.h), raw = atob(r.cells), cs = ["--ok", "--s2", "--warn", "--bad"].map(xRgb), col = m => m >= 20 ? cs[0] : m >= 10 ? cs[1] : m >= 5 ? cs[2] : m >= 0 ? cs[3] : null;
+    for (let i = 0; i < raw.length; i++) { const v = raw.charCodeAt(i), k = v && col(v - 100); if (k) { im.data[i * 4] = k[0]; im.data[i * 4 + 1] = k[1]; im.data[i * 4 + 2] = k[2]; im.data[i * 4 + 3] = 150; } }
+    g.putImageData(im, 0, 0); L.imageOverlay(c.toDataURL(), r.bounds, {opacity: .8, alt: "Coverage"}).addTo(P.res); P.map.fitBounds(r.bounds);
+    out.innerHTML = `<div class="lgd">${[["--ok", "20 dB or more to spare"], ["--s2", "10 to 20 dB"], ["--warn", "5 to 10 dB"], ["--bad", "0 to 5 dB"]].map(x => `<span><i style="background:var(${x[0]})"></i>${x[1]}</span>`).join("")}</div>` + table(["Reached", "Reached with 10 dB to spare", "Share of the circle"], [`<tr><td>${r.stats.area_km2.toFixed(0)} km²</td><td>${r.stats.area_10db_km2.toFixed(0)} km²</td><td>${r.stats.pct.toFixed(0)}%</td></tr>`]) + `<ul class="tr">${r.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul>`;
+  } else {
+    const rows = r.sites || [];
+    rows.forEach((s, i) => L.marker([s.lat, s.lon], {title: "Site " + (i + 1)}).bindTooltip(String(i + 1), {permanent: true}).addTo(P.res)); if (rows.length) P.map.fitBounds(P.area.length ? P.area : rows.map(s => [s.lat, s.lon]), {padding: [30, 30]});
+    out.innerHTML = table(["", "Position", "Ground", "Would reach", "Links to your repeaters", "Why", ""], rows.map((s, i) => `<tr><td><b>${i + 1}</b></td><td>${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</td><td>${s.ground_m.toFixed(0)} m</td><td>${s.area_km2.toFixed(0)} km²</td><td style="white-space:normal">${(s.links || []).map(l => `${esc(l.name)}: <span style="color:${VCOL[l.verdict] || "inherit"}">${l.margin_db == null ? "—" : l.margin_db.toFixed(0) + " dB"}</span>`).join("<br>") || "—"}</td><td style="white-space:normal">${esc(s.why)}</td><td><button class="tool" data-x="usesite" data-i="${i}">Show its coverage</button></td></tr>`), "No suitable high ground was found in that area.");
+  }
+}
+// ---- Meshtastic
+function vMeshtastic(o) {
+  return `<div class="panels">${panel("Meshtastic network", "read from a Meshtastic MQTT broker; the two networks cannot hear each other by radio", `<div id="mtHead"><div class="empty">Loading…</div></div>`, "meshtastic")}
+    ${panel("Channel messages", "direct messages are never stored", `<div class="row"><label>Channel <select id="mtChan"><option value="">all channels</option></select></label></div><div id="mtMsgs" style="margin-top:8px"></div>`, "", "s6")}
+    ${panel("Nodes", "", `<div id="mtNodes" style="max-height:560px;overflow:auto"></div>`, "", "s6")}
+    ${isAdm(o) ? panel("Connection and bridge", "off until you switch it on", `<div id="mtCfg"></div>`, "mtcfg") : ""}</div>`;
+}
+async function mtLoad() {
+  try {
+    const d = await jget("/api/ext/meshtastic?chan=" + encodeURIComponent(X.mt.chan)); if (S.tab !== "meshtastic" || !$("#mtHead")) return;
+    const st = d.status.state || "off", on = st !== "off", s = d.stats || {};
+    $("#mtHead").innerHTML = on ? `<div><b style="color:${st === "connected" ? "var(--ok)" : "var(--warn)"}">${esc(st)}</b> ${esc(d.status.error || "")}</div><div class="tr">${d.nodes.length} nodes. Bridge to MeshCore: ${d.bridge ? "on" : "off"}.${s.skipped ? ` ${s.skipped} packets skipped (too many at once).` : ""}</div>` : `<div class="empty">Not connected. ${isAdm(S.o) ? "Set the broker and at least one channel below." : "The administrator can switch it on."}</div>`;
+    const sel = $("#mtChan"); if (document.activeElement !== sel) sel.innerHTML = `<option value="">all channels</option>` + d.channels.map(c => `<option ${c === X.mt.chan ? "selected" : ""}>${esc(c)}</option>`).join("");
+    const who = n => { const x = d.nodes.find(y => y.num === n); return x ? x.long || x.short || x.id : typeof n === "number" ? "!" + n.toString(16).padStart(8, "0") : n; };
+    $("#mtMsgs").innerHTML = table(["When", "Channel", "From", "Message"], d.messages.map(m => `<tr><td>${xHM(m.ts)}</td><td>${esc(m.chan)}</td><td>${esc(who(m.from))}</td><td style="white-space:normal">${esc(m.text)}</td></tr>`), "No messages yet.");
+    $("#mtNodes").innerHTML = table(["Node", "Hardware", "Battery", "Channel use", "Heard"], d.nodes.slice(0, 300).map(n => `<tr><td><b>${esc(n.long || n.id)}</b><div class="tr">${esc(n.short || "")} ${esc(n.id || "")}</div></td><td>${esc(n.hw ?? "")}</td><td>${n.battery == null ? "—" : n.battery > 100 ? "mains" : n.battery + "%"}</td><td>${n.chan_util == null ? "—" : n.chan_util.toFixed(1) + "%"}</td><td>${n.last ? dur(Date.now() / 1000 - n.last) + " ago" : "—"}</td></tr>`), "No nodes yet.");
+    if (isAdm(S.o) && !$("#mtCfg").dataset.built) { X.cfg = await jget("/api/ext/config"); mtCfgDraw(); }
+  } catch (e) { if ($("#mtHead")) $("#mtHead").innerHTML = xErr(e); }
+}
+const xIn = (id, label, v, o = {}) => `<label style="display:block;margin:6px 0">${label}<br><input id="${id}" type="${o.type || "text"}" value="${esc(v ?? "")}" placeholder="${esc(o.ph || "")}" ${o.type === "password" ? `autocomplete="new-password"` : ""} style="width:100%;max-width:340px"></label>`;
+const xChk = (id, label, on) => `<label style="display:block;margin:6px 0"><input id="${id}" type="checkbox" ${on ? "checked" : ""}> ${label}</label>`;
+function mtCfgDraw() {
+  const box = $("#mtCfg"), c = X.cfg.meshtastic, b = c.bridge || {}, first = (b.pairs || [])[0] || {}; if (!box) return; box.dataset.built = "1";
+  box.innerHTML = `<div class="panels"><div class="s6">${xChk("mtOn", "Connect to a Meshtastic broker", c.enabled)}${xIn("mtHost", "Broker address", c.host, {ph: "mqtt.meshtastic.org"})}${xIn("mtPort", "Port", c.port, {type: "number"})}${xChk("mtTls", "Encrypted connection (TLS)", c.tls)}${xIn("mtUser", "User name", c.user)}${xIn("mtPw", "Password", "", {type: "password", ph: c.password_set ? "stored; leave empty to keep it" : ""})}${xIn("mtRoot", "Topic root", c.root, {ph: "msh/EU_868"})}
+    <label style="display:block;margin:6px 0">Channels, one per line: name, then its key if it is not the default<br><textarea id="mtChans" rows="4" style="width:100%;max-width:340px">${esc((c.channels || []).map(x => x.name + (x.psk ? " " + x.psk : "")).join("\n"))}</textarea></label></div>
+    <div class="s6"><b>Bridge between the networks</b><div class="tr" style="margin:4px 0">Copies text messages of one channel across, marked with who wrote them, at most 10 an hour to MeshCore radio. Everyone on both channels will see them.</div>${xChk("brOn", "Switch the bridge on", b.enabled)}
+    ${xIn("brMt", "Meshtastic channel", first.mt)}<label style="display:block;margin:6px 0">MeshCore channel<br><select id="brMc">${S.o.config.messages.channels.map(x => `<option ${x.name === first.mc ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+    <label style="display:block;margin:6px 0">Direction<br><select id="brDir">${[["to_mc", "Meshtastic to MeshCore"], ["to_mt", "MeshCore to Meshtastic"], ["both", "Both ways"]].map(([k, l]) => `<option value="${k}" ${(first.dir || "to_mc") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    ${xIn("brNode", "Your Meshtastic gateway's node number (needed for sending to Meshtastic)", b.node_id || "", {type: "number"})}${xChk("brGw", "My gateway is on this broker with downlink enabled for that channel", b.gateway_confirmed)}</div></div>
+    <div class="row" style="gap:8px;margin-top:8px"><button class="tool" data-x="mtsave" style="background:var(--accent);color:var(--accent-ink);padding:8px 18px">Save</button><span id="mtMsg" role="status"></span></div>`;
+}
+async function mtSave() {
+  const v = id => $("#" + id).value.trim(), on = id => $("#" + id).checked, pairs = ((X.cfg.meshtastic.bridge || {}).pairs || []).slice(1);
+  if (v("brMt")) pairs.unshift({mt: v("brMt"), mc: v("brMc"), dir: v("brDir")});
+  const c = {enabled: on("mtOn"), host: v("mtHost"), port: +v("mtPort"), tls: on("mtTls"), user: v("mtUser"), password: $("#mtPw").value, root: v("mtRoot"), channels: v("mtChans").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(\S+)(?:\s+(\S+))?$/); return m ? {name: m[1], psk: m[2] || "AQ=="} : {name: l, psk: ""}; }), bridge: {enabled: on("brOn"), pairs, node_id: +v("brNode") || 0, gateway_confirmed: on("brGw")}};
+  if (c.bridge.enabled && !confirm("Switch the bridge on? Messages will be copied between the two networks and sent out by radio.")) return;
+  const r = await xJson("/api/ext/config", {config: {meshtastic: c}}); xSay("mtMsg", r.ok ? "Saved" : r.error, r.ok); if (r.ok) { X.cfg = r.config; mtCfgDraw(); xSay("mtMsg", "Saved"); X.t = 0; }
+}
+// ---- Automations and where alerts go
+function vAutomations(o) {
+  return `<div class="panels">${panel("Automatic messages", "sent by radio through your repeaters, so they are off until you switch them on and always limited", `<div id="auHead"></div><div id="auRules" style="margin-top:8px"></div><div id="auEdit" style="margin-top:10px"></div>`, "automations")}
+    ${panel("Telegram and e-mail", "copies of the alerts chosen in Settings", `<div id="auNotify"></div>`, "notify", "s6")}${panel("What to watch", "extra alerts", `<div id="auWatch"></div>`, "watch", "s6")}${panel("Sent lately", "", `<div id="auLog"></div>`)}</div>`;
+}
+async function autoLoad() { try { X.cfg = await jget("/api/ext/config"); notifyDraw(); await rulesLoad(); } catch (e) { if ($("#auHead")) $("#auHead").innerHTML = xErr(e); } }
+async function rulesLoad() {
+  try { X.rules = await jget("/api/ext/rules"); } catch (e) { return; } const d = X.rules; if (!$("#auHead")) return;
+  $("#auHead").innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap"><label><input type="checkbox" data-x="automaster" ${d.enabled ? "checked" : ""}> <b>Allow automatic messages</b></label><button class="tool" data-x="newrule" data-k="schedule">New timed message</button><button class="tool" data-x="newrule" data-k="reply">New automatic reply</button><span id="auMsg" role="status"></span></div>`;
+  const when = r => r.kind === "reply" ? `replies to ${esc((r.triggers || []).join(", "))} in ${esc((r.chans || []).join(", "))}` : r.at ? `${esc(r.at)} on ${(r.days || []).length === 7 || !(r.days || []).length ? "every day" : r.days.map(x => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][x]).join(", ")}, in ${esc(r.chan)}` : `every ${r.every_minutes} minutes in ${esc(r.chan)}`;
+  $("#auRules").innerHTML = table(["", "Name", "When", "Text", "Last sent", ""], d.rules.map(r => { const s = r.spec ? {...r, ...r.spec} : r; return `<tr><td>${s.enabled ? `<span class="tag">on</span>` : `<span class="tr">off</span>`}</td><td><b>${esc(s.name)}</b>${s.last_error ? `<div style="color:var(--bad)">${esc(s.last_error)}</div>` : ""}</td><td style="white-space:normal">${when(s)}</td><td style="white-space:normal">${esc(s.text)}</td><td>${s.last_fire ? xHM(s.last_fire) : "never"}</td><td><button class="tool" data-x="editrule" data-i="${s.id}">Change</button> <button class="tool danger" data-x="delrule" data-i="${s.id}">Delete</button></td></tr>`; }), "No rules yet.");
+  $("#auLog").innerHTML = table(["When", "Channel", "Text", "Result"], d.log.map(l => `<tr><td>${xHM(l.ts)}</td><td>${esc(l.chan)}</td><td style="white-space:normal">${esc(l.text)}</td><td>${l.ok ? "sent" : `<span style="color:var(--bad)">${esc(l.error)}</span>`}</td></tr>`), "Nothing sent yet.");
+}
+function ruleDraw(r) {
+  X.edit = r; const ch = S.o.config.messages.channels.map(c => c.name), rep = r.kind === "reply";
+  $("#auEdit").innerHTML = `<div class="nnbox"><b>${r.id ? "Change" : "New"} ${rep ? "automatic reply" : "timed message"}</b>${xIn("ruName", "Name", r.name)}` + (rep ? `<fieldset style="border:0;padding:0;margin:6px 0"><legend>Listen in</legend>${ch.map(c => `<label style="margin-right:12px"><input type="checkbox" name="ruCh" value="${esc(c)}" ${(r.chans || []).includes(c) ? "checked" : ""}> ${esc(c)}</label>`).join("")}</fieldset>${xIn("ruTrig", "Words to answer, separated by commas", (r.triggers || ["ping"]).join(", "))}${xChk("ruPre", "Also when more text follows the word", r.prefix)}${xIn("ruCool", "Wait before answering the same person again (seconds)", r.cooldown_s ?? 300, {type: "number"})}${xIn("ruMax", "At most this many an hour", r.max_per_hour ?? 6, {type: "number"})}`
+    : `<label>Channel<br><select id="ruChan">${ch.map(c => `<option ${c === r.chan ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label style="display:block;margin:6px 0">When<br><select id="ruWhen"><option value="at">at a time of day</option><option value="every" ${r.every_minutes ? "selected" : ""}>every so many minutes</option></select></label>${xIn("ruAt", "Time (UK)", r.at || "09:00", {type: "time"})}<fieldset style="border:0;padding:0;margin:6px 0"><legend>Days</legend>${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((n, i) => `<label style="margin-right:10px"><input type="checkbox" name="ruDay" value="${i}" ${!r.days || r.days.includes(i) ? "checked" : ""}> ${n}</label>`).join("")}</fieldset>${xIn("ruEvery", "Minutes between messages (30 or more)", r.every_minutes || 120, {type: "number"})}`)
+    + `<label style="display:block;margin:6px 0">Text (130 bytes at most)<br><textarea id="ruText" rows="2" style="width:100%">${esc(r.text || (rep ? "{sender}: heard by {repeater}, {hops} hops, SNR {snr}" : ""))}</textarea></label><div class="tr">You can use {sender} {hops} {snr} {rssi} {repeater} {time} {date} {channel} {nodes} {repeaters}</div>${xChk("ruOn", "Rule switched on", r.enabled !== false)}<div class="row" style="gap:8px"><button class="tool" data-x="saverule" style="background:var(--accent);color:var(--accent-ink)">Save rule</button><button class="tool" data-x="prerule">Preview</button><button class="tool" data-x="cancelrule">Cancel</button><span id="ruMsg" role="status" class="tr"></span></div></div>`;
+  $("#ruName").focus();
+}
+function ruleRead() {
+  const v = id => $("#" + id).value.trim(), all = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value), r = {kind: X.edit.kind, name: v("ruName"), text: v("ruText"), enabled: $("#ruOn").checked}; if (X.edit.id) r.id = X.edit.id;
+  if (r.kind === "reply") Object.assign(r, {chans: all("ruCh"), triggers: v("ruTrig").split(",").map(x => x.trim()).filter(Boolean), prefix: $("#ruPre").checked, cooldown_s: +v("ruCool"), max_per_hour: +v("ruMax")});
+  else { Object.assign(r, {chan: v("ruChan"), region: ""}); if (v("ruWhen") === "at") Object.assign(r, {at: v("ruAt"), days: all("ruDay").map(Number)}); else r.every_minutes = +v("ruEvery"); }
+  return r;
+}
+function notifyDraw() {
+  const n = X.cfg.notify, t = n.telegram || {}, m = n.email || {}, w = X.cfg.watch; if (!$("#auNotify")) return;
+  $("#auNotify").innerHTML = `${S.o.config.alerts.enabled ? "" : `<div class="warnb">Alerts are switched off in Settings, so nothing is sent yet.</div>`}${xChk("tgOn", "Send to Telegram", t.enabled)}${xIn("tgTok", "Bot token (from @BotFather)", "", {type: "password", ph: t.token_set ? "stored; leave empty to keep it" : ""})}${xIn("tgChat", "Chat number or @channel", t.chat_id)}<hr style="border:0;border-top:1px solid var(--border);margin:12px 0">
+    ${xChk("emOn", "Send by e-mail", m.enabled)}${xIn("emHost", "Mail server", m.host)}${xIn("emPort", "Port", m.port || 587, {type: "number"})}<label style="display:block;margin:6px 0">Security<br><select id="emSec"><option value="starttls">STARTTLS (usually port 587)</option><option value="tls" ${m.security === "tls" ? "selected" : ""}>TLS (usually port 465)</option></select></label>${xIn("emUser", "User name", m.user)}${xIn("emPw", "Password", "", {type: "password", ph: m.password_set ? "stored; leave empty to keep it" : ""})}${xIn("emFrom", "From", m.from)}${xIn("emTo", "To, separated by commas", (m.to || []).join(", "))}
+    <div class="row" style="gap:8px"><button class="tool" data-x="notsave" style="background:var(--accent);color:var(--accent-ink)">Save</button><button class="tool" data-x="nottest">Send a test</button><span id="noMsg" role="status"></span></div>`;
+  $("#auWatch").innerHTML = `${xChk("waFav", "A favourite has not been heard", w.fav_silent)}${xIn("waFavH", "after this many hours", w.fav_silent_hours, {type: "number"})}${xChk("waBat", `A repeater's battery is low (under ${(S.o.config.battery_low_mv / 1000).toFixed(2)} V, set in Settings)`, w.battery)}${xChk("waCon", "The channel is congested", w.congestion)}${xIn("waConP", "over this share of the last hour in use (%)", w.congestion_pct, {type: "number"})}${xIn("waMen", "Words to alert on in channel messages, separated by commas", w.mentions.join(", "), {ph: "2E0LXY"})}<div class="row" style="gap:8px"><button class="tool" data-x="watsave" style="background:var(--accent);color:var(--accent-ink)">Save</button><span id="waMsg" role="status"></span></div>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-x]"); if (!b || b.type === "checkbox") return; const x = b.dataset.x, P = X.plan, v = id => $("#" + id).value.trim(), on = id => $("#" + id).checked;
+  const rebuild = () => { $("#body").innerHTML = vPlanning(S.o); planOpen(); };
+  if (x === "mode") { P.mode = b.dataset.k; rebuild(); }
+  else if (x === "pick") { P.pick = P.pick === b.dataset.k ? null : b.dataset.k; planDraw(); }
+  else if (x === "areaclear") { P.area = []; planDraw(); }
+  else if (x === "run") planRun(false);
+  else if (x === "pdf") planRun(true);
+  else if (x === "usesite") { const s = P.last.r.sites[+b.dataset.i]; P.site = {lat: s.lat, lon: s.lon, h: 8, name: "Site " + (+b.dataset.i + 1)}; P.mode = "coverage"; rebuild(); }
+  else if (x === "prefsave") { if (!v("pfNode")) return xSay("pfMsg", "choose a node", false); const r = await xJson("/api/ext/node", {id: v("pfNode"), alias: v("pfAlias"), fav: on("pfFav")}); xSay("pfMsg", r.ok ? "Saved" : r.error, r.ok); if (r.ok) { X.prefs = await jget("/api/ext/prefs"); prefDraw(); } }
+  else if (x === "mtsave") mtSave();
+  else if (x === "newrule") ruleDraw({kind: b.dataset.k});
+  else if (x === "editrule") { const r = X.rules.rules.find(r => String(r.id) === b.dataset.i); ruleDraw(r.spec ? {...r, ...r.spec} : r); }
+  else if (x === "cancelrule") { X.edit = null; $("#auEdit").innerHTML = ""; }
+  else if (x === "prerule") { const r = await xJson("/api/ext/rule/preview", {rule: ruleRead()}); xSay("ruMsg", r.error ? r.error : `${r.text} (${r.bytes} bytes)`, !r.error); }
+  else if (x === "saverule") { const r = await xJson("/api/ext/rule/save", {rule: ruleRead()}); if (r.error || r.ok === false) return xSay("ruMsg", r.error, false); X.edit = null; $("#auEdit").innerHTML = ""; await rulesLoad(); xSay("auMsg", X.rules.enabled ? "Saved" : "Saved. Nothing is sent until automatic messages are allowed."); }
+  else if (x === "delrule") { if (!confirm("Delete this rule?")) return; const r = await xJson("/api/ext/rule/remove", {id: +b.dataset.i}); await rulesLoad(); xSay("auMsg", r.ok ? "Deleted" : r.error || "failed", r.ok); }
+  else if (x === "notsave") { const r = await xJson("/api/ext/config", {config: {notify: {telegram: {enabled: on("tgOn"), token: $("#tgTok").value.trim(), chat_id: v("tgChat")}, email: {enabled: on("emOn"), host: v("emHost"), port: +v("emPort"), security: v("emSec"), user: v("emUser"), password: $("#emPw").value, from: v("emFrom"), to: v("emTo").split(",").map(s => s.trim()).filter(Boolean)}}}}); if (r.ok) { X.cfg = r.config; notifyDraw(); } xSay("noMsg", r.ok ? "Saved" : r.error, r.ok); }
+  else if (x === "nottest") { xSay("noMsg", "Sending…"); const r = await xJson("/api/ext/notify/test", {}); xSay("noMsg", r.ok ? "Sent" : r.error, r.ok); }
+  else if (x === "watsave") { const r = await xJson("/api/ext/config", {config: {watch: {fav_silent: on("waFav"), fav_silent_hours: +v("waFavH"), battery: on("waBat"), congestion: on("waCon"), congestion_pct: +v("waConP"), mentions: v("waMen").split(",").map(s => s.trim()).filter(Boolean)}}}); if (r.ok) X.cfg = r.config; xSay("waMsg", r.ok ? "Saved" : r.error, r.ok); }
+});
+document.addEventListener("change", async e => {
+  const t = e.target;
+  if (t.dataset.xp) { const n = planReps().find(x => x.key === t.value), k = t.dataset.xp; if (n) { X.plan[k] = {lat: n.lat, lon: n.lon, h: +$("#ph_" + k).value || 8, key: n.key, name: n.name}; planDraw(); } }
+  else if (t.id === "pfNode") { const p = X.prefs[t.value] || {}; $("#pfAlias").value = p.alias || ""; $("#pfFav").checked = !!p.fav; }
+  else if (t.id === "mtChan") { X.mt.chan = t.value; X.t = 0; xTick(); }
+  else if (t.dataset.x === "automaster") { if (t.checked && !confirm("Allow the dashboard to send messages by radio on its own, following the rules below?")) { t.checked = false; return; } const r = await xJson("/api/ext/config", {config: {automations: {enabled: t.checked}}}); if (!r.ok) t.checked = !t.checked; xSay("auMsg", r.ok ? (t.checked ? "On" : "Off") : r.error, r.ok); }
+});
+
 function vSettings(o) {
   if (o.me && o.me.role !== "admin") return `<div class="panels">${panel("Your password", "the login for this page: " + esc(o.me.name), `<div class="row"><input id="pwCur" type="password" placeholder="current password" autocomplete="current-password"><input id="pwNew" type="password" placeholder="new password (12+ characters)" autocomplete="new-password"><input id="pwNew2" type="password" placeholder="repeat it" autocomplete="new-password"><button class="tool" data-act="pw">Change</button></div><div class="tr" id="pwMsg" style="margin-top:6px"></div>`, "password", "s6")}${panel("What this login can do", "", `<div class="tr">${o.me.role === "owner" ? "See the whole network and every message; control and update your own repeater(s); send messages." : "See the whole network and every message."} The administrator manages logins.</div>`, "", "s6")}</div>`;
   const c = o.config, a = c.alerts, num = (k, label, hint) => `<tr><td><b>${label}</b><div class="tr" style="font-size:0.6875rem">${hint || ""}</div></td><td><input data-cfg="${k}" value="${esc(c[k])}" style="width:100px;background:var(--chip);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px"></td></tr>`;
@@ -1506,7 +1746,7 @@ async function netUpdate() {
   const placed = n.nodes.filter(x => hasPos(x) && kindOn(x)), unplaced = n.nodes.filter(x => !hasPos(x) && kindOn(x));
   try { await loadLeaflet(); } catch (e) { $("#netmap").innerHTML = `<div class="empty">${esc(e.message)}. The tables below still work.</div>`; }
   if (window.L && $("#netmap")) {
-    if (!S.map) { $("#netmap").innerHTML = ""; S.map = L.map("netmap", {zoomControl: true}); L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 18, attribution: "© OpenStreetMap contributors"}).addTo(S.map); S.layer = L.layerGroup().addTo(S.map); S.map.setView([54, -2], 6); }
+    if (!S.map) { $("#netmap").innerHTML = ""; S.map = L.map("netmap", {zoomControl: true}); mapLayers(S.map); S.layer = L.layerGroup().addTo(S.map); S.map.setView([54, -2], 6); }
     S.layer.clearLayers();
     links.slice().sort((a, b) => b.hops - a.hops).forEach(l => {                    // far links first so the direct ones are on top
       const a = nodes[l.recv], b = nodes[l.node]; if (!a || !b || !hasPos(a) || !hasPos(b)) return;
@@ -1556,7 +1796,7 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("click", e => { if (e.target.closest('[data-act="fit"]') && S.net && S.map) { const p = S.net.nodes.filter(x => x.lat != null); if (p.length) S.map.fitBounds(p.map(x => [x.lat, x.lon]), {padding: [40, 40], maxZoom: 12}); } });
 
-const VIEWS = {users: vUsers, network: vNetwork, messages: vMessages, overview: (o) => pendBanner(o) + vOverview(o), repeaters: vRepeaters, control: vControl, clients: vClients, accounts: vAccounts, settings: vSettings, traffic: vTraffic, sensors: vSensors, diagnostics: vDiag, broker: vBroker, system: vSystem, log: vLog};
+const VIEWS = {insight: vInsight, planning: vPlanning, meshtastic: vMeshtastic, automations: vAutomations, users: vUsers, network: vNetwork, messages: vMessages, overview: (o) => pendBanner(o) + vOverview(o), repeaters: vRepeaters, control: vControl, clients: vClients, accounts: vAccounts, settings: vSettings, traffic: vTraffic, sensors: vSensors, diagnostics: vDiag, broker: vBroker, system: vSystem, log: vLog};
 function renderConnection() {
   const o = S.o, bad = o?.diagnostics.filter(d => d.level === "bad").length || 0;
   const warn = o?.diagnostics.filter(d => d.level === "warn").length || 0;
@@ -1597,7 +1837,7 @@ function draw() {
   const o = S.o; if (!o) return;
   const active = document.activeElement && document.activeElement.id;
   const nEnrol = o.enrol?.pending?.length || 0;
-  const isAdmin = !o.me || o.me.role === "admin", hideTabs = isAdmin ? [] : ["accounts", "users"];
+  const isAdmin = !o.me || o.me.role === "admin", hideTabs = isAdmin ? [] : ["accounts", "users", "automations"];
   if (hideTabs.includes(S.tab)) S.tab = "overview";
   const newMsgs = Math.max(0, (o.msg_last || 0) - (S.msgSeen || 0));
   if (S.tab === "messages" || S.msgSeen == null) S.msgSeen = o.msg_last || 0;
@@ -1624,7 +1864,8 @@ function draw() {
   if (S.tab === "messages" && S.msgUp && $("#msgFeed")) { msgUpdate(); }
   else if (S.tab === "network" && S.netUp && $("#netmap")) { netUpdate(); }
   else if (S.tab === "overview" && $("#body").dataset.view === "overview") { updateOverview(o); }
-  else { $("#body").innerHTML = (VIEWS[S.tab] || vOverview)(o); if (S.tab === "network") netUpdate(); if (S.tab === "messages") msgLoad(); }
+  else if (X_TABS.includes(S.tab) && $("#body").dataset.view === S.tab) { xTick(); }          // these pages keep their own forms and maps: only their live parts are refreshed
+  else { $("#body").innerHTML = (VIEWS[S.tab] || vOverview)(o); if (S.tab === "network") netUpdate(); if (S.tab === "messages") msgLoad(); if (X_TABS.includes(S.tab)) xOpen(S.tab); }
   $("#body").dataset.view = S.tab;
   if (active && $("#" + active)) { const el = $("#" + active); el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }
 }

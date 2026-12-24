@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import umcnet_enrol as ENR
+import umcnet_ext as EXT
 import umcnet_msgs as MSG
 
 CFG = {
@@ -28,7 +29,7 @@ CFG = {
 }
 LOCK = threading.RLock()
 START = time.time()
-VERSION = "2.43"
+VERSION = "2.44"
 
 # ----------------------------------------------------------------------------- state
 SYS = {}                                   # "$SYS/..." -> [value, ts]
@@ -516,8 +517,9 @@ def _s(x): x = x.encode(); return struct.pack(">H", len(x)) + x
 
 class MqttConn:
     """A minimal MQTT 3.1.1 client (QoS 0): enough to listen to some topics and publish a few messages."""
-    def __init__(self, user, pass_file, subs, on_msg, status):
+    def __init__(self, user, pass_file, subs, on_msg, status, addr=None, tls=False, password=None, tag=None):
         self.user, self.pass_file, self.subs, self.on_msg, self.status = user, pass_file, subs, on_msg, status
+        self.addr, self.tls, self.password, self.tag, self.stopped = addr, tls, password, tag, False      # addr: another broker than our own (the Meshtastic one)
         self.sock = None; self.lock = threading.Lock(); self.up = False; self.error = ""
         status.update(state="starting", since=0, reconnects=0, error="")
 
@@ -525,14 +527,22 @@ class MqttConn:
         body = _s(topic) + payload
         with self.lock: self.sock.sendall(bytes([0x31 if retain else 0x30]) + _rl(len(body)) + body)
 
+    def stop(self):
+        """End the connection for good (its settings changed)."""
+        self.stopped = True; self.up = False; s = self.sock
+        if s:
+            try: s.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+
     def run(self):
-        backoff = 2
-        while True:
+        backoff = 2; s = None
+        while not self.stopped:
             try:
-                pw = open(self.pass_file).read().strip()
-                s = socket.create_connection((CFG["mqtt_host"], CFG["mqtt_port"]), timeout=10); s.settimeout(40)
-                vh = _s("MQTT") + bytes([4, 0xC2]) + struct.pack(">H", 60)
-                body = vh + _s("umcnet-%s-%d" % (self.user, os.getpid())) + _s(self.user) + _s(pw)
+                pw = self.password if self.password is not None else open(self.pass_file).read().strip()
+                s = socket.create_connection(self.addr or (CFG["mqtt_host"], CFG["mqtt_port"]), timeout=10); s.settimeout(40)
+                if self.tls: s = ssl.create_default_context().wrap_socket(s, server_hostname=self.addr[0]); s.settimeout(5)      # short: a read under TLS must not keep a ping waiting
+                vh = _s("MQTT") + bytes([4, 0xC2 if self.user else 0x02]) + struct.pack(">H", 60)
+                body = vh + _s(self.tag or "umcnet-%s-%d" % (self.user, os.getpid())) + (_s(self.user) + _s(pw) if self.user else b"")
                 s.sendall(bytes([0x10]) + _rl(len(body)) + body)
                 ack = s.recv(4)
                 if len(ack) < 4 or ack[0] != 0x20 or ack[3] != 0: raise RuntimeError("the broker refused the %s account (code %s)" % (self.user, ack[3] if len(ack) >= 4 else "?"))
@@ -541,7 +551,7 @@ class MqttConn:
                 self.sock = s; self.up = True; self.error = ""
                 self.status.update(state="connected", since=time.time(), error=""); backoff = 2
                 buf = b""; last_ping = time.time()
-                while True:
+                while not self.stopped:
                     if time.time() - last_ping > 30:
                         with self.lock: s.sendall(b"\xc0\x00")
                         last_ping = time.time()
@@ -556,12 +566,18 @@ class MqttConn:
                             b = buf[i]; ln += (b & 127) * mult; mult *= 128; i += 1
                             if not b & 128: break
                         else: break
+                        if self.addr and ln > 262144: raise RuntimeError("the broker sent an oversized packet")
                         if i > len(buf) or len(buf) < i + ln: break
                         first = buf[0]; typ, pkt, buf = first >> 4, buf[i:i + ln], buf[i + ln:]
                         if typ == 3:
                             tl = struct.unpack(">H", pkt[:2])[0]; topic = pkt[2:2 + tl].decode("utf-8", "replace"); self.on_msg(topic, pkt[2 + tl:], bool(first & 1))
             except Exception as e:
-                self.up = False; self.error = str(e); self.status.update(state="disconnected", error=str(e)); self.status["reconnects"] = self.status.get("reconnects", 0) + 1
+                self.up = False
+                if s and self.addr:
+                    try: s.close()
+                    except OSError: pass
+                if self.stopped: return
+                self.error = str(e); self.status.update(state="disconnected", error=str(e)); self.status["reconnects"] = self.status.get("reconnects", 0) + 1
                 time.sleep(backoff); backoff = min(60, backoff * 2)
 
 def mqtt_loop():
@@ -1293,6 +1309,7 @@ def note_message(did, raw, snr, rssi, now):
         except Exception as e: sys.stderr.write("messages: %s\n" % e); cur = None
         dn = (DEV.get(did) or {}).get("name") or did[:8]
     if cur is not None and cur.rowcount: decoded_message(cur.lastrowid, ts, ch.name, region, sender, body, "rx", [{"name": dn, "hops": entry["h"], "snr": entry["s"], "rssi": entry["r"]}])
+    if cur is not None and cur.rowcount: EXT.on_message({"id": cur.lastrowid, "ts": now, "chan": ch.name, "region": region, "sender": sender, "text": body, "dir": "rx", "hops": entry["h"], "snr": entry["s"], "rssi": entry["r"], "repeater": dn})
 
 def unreadable_stats(hours=24):
     """Channels heard in the last day that the dashboard has no key for. Call with LOCK held."""
@@ -3294,6 +3311,7 @@ def send_alert(title, text, level="warn", kind="x"):
     event("alert", "%s: %s" % (title, text))
     try: DB.execute("INSERT INTO audit(ts,who,action,target,detail,ok) VALUES(?,?,?,?,?,?)", (int(time.time()), "alerts", "alert", kind, "%s - %s" % (title, text), 1))
     except Exception: pass
+    if a["enabled"]: EXT.deliver(title, text, level)
     if not a["enabled"] or not a["url"]: return "alerts are switched off or no address is set"
     def go():
         try:
@@ -3615,10 +3633,11 @@ class H(BaseHTTPRequestHandler):
             body, err = parse_body(self.rfile.read(n))
             if err: return self.send(400, json.dumps({"error": err}))
             who = (self.headers.get("X-UMC-User") or "admin").strip() or "admin"; p = u.path; role = role_of(who)
-            if role != "admin":
+            if role != "admin" and p not in EXT.ANY_POSTS:
                 if p not in OWNER_POSTS: return self.send(403, json.dumps({"ok": False, "error": "only the administrator can do that"}))
                 if role == "viewer" and p != "/api/password": return self.send(403, json.dumps({"ok": False, "error": "this login can only look"}))
                 if p.startswith("/api/control") and not may_control(who, body.get("device")): return self.send(403, json.dumps({"ok": False, "error": "you can only control your own repeater"}))
+            if EXT.post(self, p, body, who, role): return
             if p == "/api/users/save":
                 r = users_save(body); audit(who, "user saved", str(body.get("name", "")), r.get("error") or "ok", bool(r.get("ok"))); return self.send(200, json.dumps(r))
             if p == "/api/users/remove":
@@ -3755,6 +3774,7 @@ class H(BaseHTTPRequestHandler):
                 rows = DB.execute("SELECT ts,who,action,target,detail,ok FROM audit WHERE ts>=? ORDER BY ts DESC LIMIT 500", (int(time.time()) - secs,)).fetchall()
                 return self.send(200, json.dumps([dict(zip(("ts", "who", "action", "target", "detail", "ok"), r)) for r in rows]))
             who = (self.headers.get("X-UMC-User") or "admin").strip() or "admin"; role = role_of(who)
+            if EXT.get(self, u.path, q, role): return
             if u.path == "/api/mappublish":
                 if role != "admin": return self.send(403, '{"error":"only the administrator can see this"}')
                 return self.send(200, json.dumps(map_status()))
@@ -3807,9 +3827,12 @@ class H(BaseHTTPRequestHandler):
 def export_accounts_soon():
     pass                                         # the account list is re-read from its copy on every request
 
+EXT.attach(globals())
+
 def main():
-    db_init(); conf_load(); keys_load(); nodes_load(); enrol_load(); settings_load(); cat_load(); collisions_load(); backup_load(); newnodes_baseline(); event("start", "dashboard %s started" % VERSION); cpu_pct()       # the first reading only primes the counter
+    db_init(); conf_load(); EXT.init(); keys_load(); nodes_load(); enrol_load(); settings_load(); cat_load(); collisions_load(); backup_load(); newnodes_baseline(); event("start", "dashboard %s started" % VERSION); cpu_pct()       # the first reading only primes the counter
     for fn in (mqtt_loop, control_loop, journal_loop, sampler_loop, alert_loop, locate_loop, settings_loop, bridge_poll_loop, neighbour_loop, group_scan_loop, cat_loop, traffic_loop): threading.Thread(target=fn, daemon=True).start()
+    EXT.start()
     srv = ThreadingHTTPServer((CFG["http_host"], CFG["http_port"]), H); srv.daemon_threads = True
     print("umcnet-dash %s on http://%s:%d" % (VERSION, CFG["http_host"], CFG["http_port"]), flush=True)
     try: srv.serve_forever()

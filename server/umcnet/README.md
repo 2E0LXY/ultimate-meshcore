@@ -230,6 +230,24 @@ are only given to the administrator. Re-running `install-dash.sh` keeps every lo
 elsewhere. **Reply** fills in the channel, the region and `@[sender]`. Room servers' messages are encrypted for their members
 only, so they cannot be shown. On the map a station that was reflashed or replaced (new key, same name) is shown once, newest first.
 
+### Planning, insight, automations and Meshtastic (dashboard 2.44)
+
+Everything here that sends anything out is **off** until the administrator switches it on.
+
+| Tab | What it does |
+|---|---|
+| Insight | A health score per repeater with its reasons, nodes whose loss would cut others off (direct radio links only), the busiest go-betweens, favourites and your own names for nodes, a mesh report (PDF), CSV downloads, the latest database backup and a diagnostics file without message text, positions, addresses or keys |
+| Planning | From terrain height: a link between two points (free space and terrain loss, Fresnel clearance, margin, profile), the coverage of a site, and the best sites in an area you draw, with links to your own repeaters. Each can be saved as a PDF |
+| Automations (administrator) | Timed messages and automatic replies on a channel, alerts by Telegram and e-mail, and extra alerts: a silent favourite, a low battery, a congested channel, a word mentioned in a message |
+| Meshtastic | Nodes and channel messages of a Meshtastic network read from its MQTT broker, with an optional bridge for a pair of channels |
+
+* **Planning** fetches elevation tiles (Terrain Tiles on AWS, terrarium format) from `s3.amazonaws.com` and keeps up to 200 MB under `/var/lib/umcnet-dash/terrain`. Buildings and trees are not modelled, so treat a result as the best case. One calculation runs at a time.
+* **Automatic messages** use shared airtime: 10 replies and 12 messages an hour at most over all rules, a wait before the same person is answered again, and the dashboard's limit of 6 messages a minute still applies. A timed message missed while the service was down is not sent late.
+* **Bridge.** Messages are marked with who wrote them, at most 10 an hour go to MeshCore radio and 30 to Meshtastic, and a bridged message is never bridged back. Sending to Meshtastic needs your own broker and a gateway node with downlink enabled; it is refused on the public `meshtastic.org` broker. Direct messages are never stored, and a sender's "not to MQTT" mark is respected.
+* **Alerts** by Telegram and e-mail follow *Send alerts* in Settings.
+* The settings of these features, including the bot token and passwords, are in `/var/lib/umcnet-dash/ext.json` (mode 600). Stored secrets are never sent back to the browser.
+* **Restoring a backup:** stop `umcnet-dash`, copy the file over `/var/lib/umcnet-dash/dash.sqlite` (owner `umcnet-dash`), delete `dash.sqlite-wal` and `dash.sqlite-shm`, start the service.
+
 ### Screenshots
 
 `server/umcnet/dash/shots_dashboard.py <folder>` takes the dashboard pictures used in the README and manual from a real broker and
