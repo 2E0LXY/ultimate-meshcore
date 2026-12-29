@@ -29,7 +29,7 @@ CFG = {
 }
 LOCK = threading.RLock()
 START = time.time()
-VERSION = "2.44"
+VERSION = "2.45"
 
 # ----------------------------------------------------------------------------- state
 SYS = {}                                   # "$SYS/..." -> [value, ts]
@@ -1719,6 +1719,18 @@ def send_message(who, chan, region, text, sender=None, via=None):
     return {"ok": True, "repeaters": [d["name"] or d["id"][:8] for d in live]}
 
 BRIDGE_RX = re.compile(r"heard (\d+), passed on (\d+), dropped (\d+)")
+BRIDGE_HIST = {}      # repeater id -> [(time, heard, dropped)] between polls, last hour only
+
+def bridge_note(dev, now, heard, dropped):
+    """Remember what one bridge heard and held back since the previous poll."""
+    h = [x for x in BRIDGE_HIST.get(dev, []) if now - x[0] < 3600]
+    h.append((now, max(0, heard), max(0, dropped))); BRIDGE_HIST[dev] = h
+
+def bridge_recent(dev, now):
+    """(heard, held back) in the last hour. The repeater's own counters run from its last restart, so they say nothing about now."""
+    h = [x for x in list(BRIDGE_HIST.get(dev, [])) if now - x[0] < 3600]
+    return sum(x[1] for x in h), sum(x[2] for x in h)
+
 def bridge_poll_loop():
     """Once a minute ask each online repeater how many packets its UMC Net bridge heard from the others and passed on to its radio."""
     time.sleep(90)
@@ -1733,7 +1745,7 @@ def bridge_poll_loop():
                 heard, passed, dropped = (int(x) for x in m.groups()); now = time.time(); b = d.get("bridge")
                 if b and passed > b.get("passed", passed): d["last_tx"] = now      # the bridge sent something to the radio since the last poll
                 if b and now - b["t"] < 400 and heard >= b["heard"] and passed >= b["passed"]:
-                    dt = max(1.0, (now - b["t"]) / 60.0)
+                    dt = max(1.0, (now - b["t"]) / 60.0); bridge_note(dev, now, heard - b["heard"], dropped - b["dropped"])
                     d["bridge"] = {"t": now, "heard": heard, "passed": passed, "dropped": dropped, "heard_pm": round((heard - b["heard"]) / dt, 2), "passed_pm": round((passed - b["passed"]) / dt, 2), "dropped_pm": round((dropped - b["dropped"]) / dt, 2)}
                 else: d["bridge"] = {"t": now, "heard": heard, "passed": passed, "dropped": dropped, "heard_pm": 0, "passed_pm": 0, "dropped_pm": 0}
                 time.sleep(1.2)
@@ -2835,9 +2847,10 @@ def extra_diagnostics(now):
     out = []
     b = backup_check(backup_view(now), now - START)
     if b: out.append({"level": b[0], "title": b[1], "detail": b[2]})
-    cols = collisions_view(now); one = [c for c in cols if c["bytes"] == 1]
+    cols = collisions_view(now); ours = {i.upper() for i in list(DEV)}; one = [c for c in cols if c["bytes"] == 1]
     for c in cols:
-        if c["bytes"] >= 2: out.append({"level": c["level"], "title": "Repeater ID clash (%d byte): %s" % (c["bytes"], c["prefix"]), "detail": ", ".join(x["name"] or x["key"][:8] for x in c["nodes"]) + (": routes that name them by this prefix cannot tell them apart (a clash of short IDs, not a sign of a stolen key)" if c["bytes"] >= 3 else ": routes that name them by this short prefix can be mixed up (a clash of short IDs, not a sign of a stolen key)")})
+        # a 2 byte clash between other people's repeaters is not something we can put right: listed, not a warning
+        if c["bytes"] >= 2: out.append({"level": "ok" if c["bytes"] == 2 and not any(x["key"] in ours for x in c["nodes"]) else c["level"], "title": "Repeater ID clash (%d byte): %s" % (c["bytes"], c["prefix"]), "detail": ", ".join(x["name"] or x["key"][:8] for x in c["nodes"]) + (": routes that name them by this prefix cannot tell them apart (a clash of short IDs, not a sign of a stolen key)" if c["bytes"] >= 3 else ": routes that name them by this short prefix can be mixed up (a clash of short IDs, not a sign of a stolen key)")})
     if one: out.append({"level": "ok", "title": "%d shared 1-byte repeater ID%s" % (len(one), "" if len(one) == 1 else "s"), "detail": "informational, normal once a mesh has more than a few dozen repeaters: " + ", ".join("%s (%d)" % (c["prefix"], len(c["nodes"])) for c in one[:12])})
     for d in list(DEV.values()):
         if d.get("boot_changed") and now - d["boot_changed"] < 3600: out.append({"level": "warn", "title": "Rebooted: " + (d["name"] or d["id"][:8]), "detail": "its boot id changed %d min ago (%d reboot%s seen since the dashboard started)" % ((now - d["boot_changed"]) // 60, d["reboots"], "" if d["reboots"] == 1 else "s")})
@@ -3447,7 +3460,7 @@ def diagnostics(sysinfo, accs, cert):
     quiet = quiet_mesh_nodes(now)
     if quiet:
         names = sorted((n["name"] for n in quiet), key=str.lower)
-        add("warn", "%d mesh node%s quiet for over a day" % (len(quiet), "" if len(quiet) == 1 else "s"), ", ".join(names[:15]) + (" …" if len(names) > 15 else ""))
+        add("ok", "%d mesh node%s quiet for over a day" % (len(quiet), "" if len(quiet) == 1 else "s"), ", ".join(names[:15]) + (" …" if len(names) > 15 else ""))
         out[-1]["kind"] = "quiet_nodes"
     for d in list(DEV.values()):
         sv = (SETTINGS.get(d["id"]) or {}).get("values", {})          # the position the repeater reports for itself (read over the control link)
@@ -3458,9 +3471,9 @@ def diagnostics(sysinfo, accs, cert):
     for d in list(DEV.values()):
         nm = d["name"] or d["id"][:12]; mv = (d.get("stats") or {}).get("battery_mv")
         if mv and mv < CONF["battery_low_mv"] and now - d["last"] < 900: add("warn", "Low battery: %s" % nm, "%.2f V" % (mv / 1000))
-        b = d.get("bridge") or {}
-        if b.get("heard") and b.get("dropped") and b["dropped"] / max(1, b["heard"]) > 0.10:
-            add("warn", "Bridge holding back packets: %s" % nm, "%d of %d heard were held back by the rate limit" % (b["dropped"], b["heard"]))
+        heard, held = bridge_recent(d["id"], now)
+        if heard >= 20 and held / heard > 0.10:
+            add("warn", "Bridge holding back packets: %s" % nm, "%d of %d heard in the last hour were held back by the rate limit (mqtt.custom.rate)" % (held, heard))
     out.extend(extra_diagnostics(now))
     return out
 
