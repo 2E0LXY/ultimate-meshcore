@@ -15,6 +15,10 @@ remote control and the bridge, and connects.
 |---|---|
 | <img src="../images/repeater-umcnet-join.png" width="420" alt="The repeater's MQTT page with the UMC Net switch"> | <img src="../images/umcnet-enrol.png" width="420" alt="The dashboard's Accounts tab with a repeater asking to join"> |
 
+**If its account is removed or its password changed,** the repeater is refused by the broker. After three refusals it forgets
+the account by itself and knocks again, so it comes back on the Accounts tab to be approved, with no join code and nothing to
+type. `set mqtt.umcnet rejoin` does the same at once.
+
 A repeater that was joined by a join code or by typing the settings is unaffected. The old manual settings and the join code
 remain on the repeater's page under **Advanced**. **Remove** (Accounts tab) takes a repeater off the network at any time. A repeater
 you **Decline** is ignored until you press **Forget**. Requests can be switched off in **Settings**.

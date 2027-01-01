@@ -1401,10 +1401,10 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
   _prefs.node_lon = ADVERT_LON;
   StrHelper::strncpy(_prefs.password, ADMIN_PASSWORD, sizeof(_prefs.password));
 #ifdef UMC_YORKSHIRE_DEFAULTS
-  _prefs.freq = 869.431f;
+  _prefs.freq = 869.618f;
   _prefs.sf = 8;
   _prefs.bw = 62.5f;
-  _prefs.cr = 5;
+  _prefs.cr = 8;
 #else
   _prefs.freq = LORA_FREQ;
   _prefs.sf = LORA_SF;
@@ -3128,7 +3128,7 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
   } else if (strcmp(command, "get mqtt.umcnet") == 0) {
     mqtt.formatUmcNetReply(reply, 160);
   } else if (memcmp(command, "set mqtt.umcnet ", 16) == 0) {
-    strcpy(reply, mqtt.setUmcNet(&command[16]) ? (mqtt.isEnrolling() ? "OK - asking to join UMC Net: approve this repeater on the dashboard" : "OK") : "Err - on|off");
+    strcpy(reply, mqtt.setUmcNet(&command[16]) ? (mqtt.isEnrolling() ? "OK - asking to join UMC Net: approve this repeater on the dashboard" : "OK") : "Err - on|off|rejoin");
   } else if (strcmp(command, "get mqtt.control") == 0) {
     mqtt.formatControlReply(reply, 160);
   } else if (memcmp(command, "set mqtt.control.key ", 21) == 0) {

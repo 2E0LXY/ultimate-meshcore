@@ -1090,11 +1090,11 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   _prefs.airtime_factor = 1.0;
   strcpy(_prefs.node_name, "NONAME");
 #ifdef UMC_YORKSHIRE_DEFAULTS
-  // UK default radio: 869.431 MHz, 62.5 kHz, SF8, CR5
-  _prefs.freq = 869.431f;
+  // UK default radio: EU/UK (Narrow), 869.618 MHz, 62.5 kHz, SF8, CR8
+  _prefs.freq = 869.618f;
   _prefs.sf = 8;
   _prefs.bw = 62.5f;
-  _prefs.cr = 5;
+  _prefs.cr = 8;
 #else
   _prefs.freq = LORA_FREQ;
   _prefs.sf = LORA_SF;

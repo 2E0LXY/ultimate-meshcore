@@ -209,10 +209,13 @@ private:
   volatile unsigned long _ota_pause_since = 0;
   unsigned long _enrol_next_hello = 0;
   uint8_t _enrol_hellos = 0;
+  volatile uint8_t _auth_refusals = 0;             // the broker refused our account: after a few, knock again
+  volatile bool _rejoin_wanted = false;
   char _grant_in[400];
   volatile int _grant_len = 0;
   volatile bool _grant_ready = false;
   void enrolTick();
+  void startKnocking();                            // forget the saved account and ask to join again
   void sendEnrolHello(BrokerState& broker);
   void drainGrant();
   const char* customPassword() const;

@@ -904,6 +904,7 @@ void MQTTUplink::handleMqttEvent(void* handler_args, esp_event_base_t, int32_t e
       broker->next_connect_attempt = 0;
       broker->reconnect_failures = 0;
       broker->connected_since_ms = now_ms;
+      if (_self != nullptr && broker->spec->custom) _self->_auth_refusals = 0;
       MQTT_LOG("%s connected", broker->spec->label);
       logMqttMemorySnapshot("connected", broker->spec->label);
       if (_self != nullptr && broker->spec->custom && _self->_prefs.custom_enrol && broker->client != nullptr) {
@@ -958,6 +959,17 @@ void MQTTUplink::handleMqttEvent(void* handler_args, esp_event_base_t, int32_t e
       }
       MQTT_LOG("%s wifi_status=%d rssi=%d", broker->spec->label, static_cast<int>(WiFi.status()), WiFi.RSSI());
       logMqttMemorySnapshot("error", broker->spec->label);
+      // The account we saved is no longer accepted (removed on the dashboard, or its password was changed).
+      // Retrying it forever would leave the repeater off the network with nothing to approve, so after a few
+      // refusals forget it and knock again: it then shows up on the dashboard as a repeater asking to join.
+      if (_self != nullptr && broker->spec->custom && !_self->_prefs.custom_enrol && event != nullptr &&
+          event->error_handle != nullptr && event->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED &&
+          (event->error_handle->connect_return_code == MQTT_CONNECTION_REFUSE_BAD_USERNAME ||
+           event->error_handle->connect_return_code == MQTT_CONNECTION_REFUSE_NOT_AUTHORIZED)) {
+        if (_self->_auth_refusals < 250) _self->_auth_refusals++;
+        MQTT_LOG("%s refused our account (%u in a row)", broker->spec->label, (unsigned)_self->_auth_refusals);
+        if (_self->_auth_refusals >= 3) _self->_rejoin_wanted = true;       // done on the loop task, not here
+      }
       if (!broker->reconnect_pending) {
         scheduleBrokerRetry(*broker, now_ms, true);
       }
@@ -1201,6 +1213,7 @@ void MQTTUplink::loop(const MQTTStatusSnapshot& snapshot) {
   drainNet();
   drainControl();
   drainGrant();
+  if (_rejoin_wanted) { _rejoin_wanted = false; startKnocking(); }
   enrolTick();
 
   _last_status = snapshot;
@@ -1856,12 +1869,35 @@ bool MQTTUplink::applyJoin(const char* code, char* reply, size_t reply_size) {
   return true;
 }
 
+void MQTTUplink::startKnocking() {
+  _auth_refusals = 0;
+  _prefs.custom_username[0] = 0;
+  _prefs.custom_password[0] = 0;
+  _prefs.control_key[0] = 0;                     // the approval brings a new one
+  _prefs.custom_control = 0;
+  _prefs.custom_enrol = 1;
+  _enrol_hellos = 0;
+  _enrol_next_hello = 0;
+  if (_prefs.custom_host[0] == 0) setCustomHost(UMCNET_DEFAULT_HOST);
+  setEndpointEnabled(kCustomBit, true);
+  refreshIdentityStrings();
+  savePrefs();
+  MQTT_LOG("knocking again: approve this repeater on the dashboard");
+  for (BrokerState& broker : _brokers) {
+    if (broker.spec != nullptr && broker.spec->bit == kCustomBit) destroyBroker(broker);
+  }
+}
+
 bool MQTTUplink::setUmcNet(const char* value) {
   if (value == nullptr) return false;
   if (strcasecmp(value, "off") == 0) {
     _prefs.custom_enrol = 0;
     savePrefs();
     return setEndpointEnabled(kCustomBit, false);
+  }
+  if (strcasecmp(value, "rejoin") == 0) {                                       // forget this account and ask to join again
+    startKnocking();
+    return true;
   }
   if (strcasecmp(value, "on") != 0) return false;
   if (_prefs.custom_username[0] != 0 && _prefs.custom_host[0] != 0) {            // already joined: just switch the link on
@@ -2116,6 +2152,7 @@ bool MQTTUplink::setCustomRate(const char*) { return false; }
 bool MQTTUplink::setControl(const char*) { return false; }
 bool MQTTUplink::applyJoin(const char*, char* reply, size_t n) { snprintf(reply, n, "Err - unsupported"); return false; }
 bool MQTTUplink::setUmcNet(const char*) { return false; }
+void MQTTUplink::startKnocking() {}
 void MQTTUplink::pauseForUpdate(bool) {}
 bool MQTTUplink::isEnrolling() const { return false; }
 void MQTTUplink::formatUmcNetReply(char* reply, size_t n) const { snprintf(reply, n, "> unsupported"); }
