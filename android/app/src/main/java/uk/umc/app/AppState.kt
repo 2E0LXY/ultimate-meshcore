@@ -172,7 +172,10 @@ object AppState {
 
     /** Region names this phone knows, shared across every channel's scope picker.
      *  Communities agree these between themselves, so they are typed in, not built in. */
-    val regions = MutableStateFlow(listOf("yorkshire", "eng-ne", "northwest", "uk"))
+    val regions = MutableStateFlow(listOf("yorkshire", "eng-yh", "northwest", "eng-ne", "derbyshire", "lincolnshire"))
+
+    /** What a message goes out with unless another region is picked: repeaters that deny unscoped floods drop one without. */
+    fun defaultRegion(known: List<String> = regions.value): String = if ("yorkshire" in known) "yorkshire" else known.firstOrNull() ?: ""
 
     /** The mesh only accepts up to 29 bytes of lowercase letters, digits and hyphens, and
      *  names have to match exactly between nodes for filtering to work at all. */

@@ -18,8 +18,8 @@ import kotlinx.coroutines.delay
 import uk.umc.app.AppState
 import uk.umc.app.net.*
 
-/** Regions are switched off: the chooser is hidden and nothing is sent with a region. Set to true to bring it back. */
-private const val REGIONS_UI = false
+/** The region chooser. Set to false to hide it and send everything without a region. */
+private const val REGIONS_UI = true
 
 /**
  * One UMC Net (internet) channel as a conversation: its messages, the region and repeater choosers, and the send box.
@@ -33,8 +33,8 @@ fun NetChannelChat(channelName: String, onBack: () -> Unit) {
     val repeaters by UmcNet.repeaters.collectAsState()
     val regions by AppState.regions.collectAsState()
     val sender by UmcNet.senderName.collectAsState()
-    // the network has one region: start on it; otherwise "no region" until chosen. Kept across rotation.
-    var region by rememberSaveable(channelName) { mutableStateOf(if (REGIONS_UI) regions.singleOrNull() ?: "" else "") }
+    // start on the default region, as the repeaters do not forward a message without one. Kept across rotation.
+    var region by rememberSaveable(channelName) { mutableStateOf(if (REGIONS_UI) AppState.defaultRegion(regions) else "") }
     var via by rememberSaveable(channelName) { mutableStateOf("") }                       // "" = all repeaters
     var draft by rememberSaveable(channelName) { mutableStateOf("") }
     var result by rememberSaveable(channelName) { mutableStateOf("") }
@@ -73,8 +73,8 @@ fun NetChannelChat(channelName: String, onBack: () -> Unit) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             items(shown, key = { it.key }) { m ->
                 NetBubble(m, now, ::nameOf) {
-                    // Reply: same region, through the repeater that heard it best
-                    region = if (REGIONS_UI) m.region.takeIf { it in regions } ?: "" else ""
+                    // Reply: same region (the default if it had none we know), through the repeater that heard it best
+                    region = if (REGIONS_UI) m.region.takeIf { it in regions } ?: AppState.defaultRegion(regions) else ""
                     via = Delivery.replyVia(m)?.takeIf { id -> online.any { it.id == id } } ?: ""
                 }
             }
